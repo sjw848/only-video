@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 유튜브는 어느 주소에서 재생하는지 알 수 없으면 오류 153을 냅니다. 이 줄은 지우지 마세요. -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#17070c">
+<meta name="theme-color" content="#2a0a16">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="영상만">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317070c'/%3E%3Crect x='5' y='8' width='22' height='16' rx='2' fill='%23fff'/%3E%3Cpath d='M14 12.500l6 3.500-6 3.500z' fill='%23e0183c'/%3E%3C/svg%3E">
@@ -15,12 +15,14 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" crossorigin>
 <style>
-:root{color-scheme:dark;--hall:#17070c;--seat:#3a0d1a;--floor:#230a13;--ink:#fbeef1;--dim:#c9a3ad;--red:#e0183c;--ratio:1.7778;--bar:0px;--tabs:0px;--safe:env(safe-area-inset-bottom,0px);--side:232px}
+:root{color-scheme:dark;--hall:#260a14;--seat:#ffd0da1c;--line:#ffd0da24;--floor:#35121f;--glass:#33101ce0;--ink:#fbeef1;--dim:#d8b6bf;--red:#e0183c;--ratio:1.7778;--bar:0px;--tabs:0px;--safe:env(safe-area-inset-bottom,0px);--side:232px}
 body.on{--bar:96px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{scroll-padding-bottom:200px}
-body{margin:0;min-height:100dvh;background:var(--hall);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+html{scroll-padding-bottom:200px;background:var(--hall)}
+/* 배경: 은은한 붉은 빛 위에 물결선과 작은 빛 알갱이 */
+body::before{content:"";position:fixed;z-index:-1;inset:0 0 auto;height:100lvh;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 900%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 gradientUnits=%22userSpaceOnUse%22 x1=%22470%22 y1=%220%22 x2=%221700%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff9d9d%22 stop-opacity=%220%22/%3E%3Cstop offset=%220.5%22 stop-color=%22%23ffb0a0%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9dc4%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b%22 gradientUnits=%22userSpaceOnUse%22 x1=%22-160%22 y1=%220%22 x2=%221000%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23ff9d9d%22 stop-opacity=%220%22/%3E%3Cstop offset=%220.4%22 stop-color=%22%23ffb0a0%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9dc4%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill=%22none%22 stroke=%22url%28%23a%29%22%3E%3Cpath d=%22M470 346C496 354 577 385 631 391C685 398 738 399 792 385C846 372 900 335 953 311C1007 287 1061 251 1115 241C1168 232 1222 239 1276 254C1330 269 1383 309 1437 330C1491 351 1545 375 1598 382C1652 388 1733 371 1760 369%22 opacity=%220.34%22/%3E%3Cpath d=%22M470 361C496 368 577 397 631 402C685 407 738 404 792 389C846 375 900 337 953 313C1007 290 1061 255 1115 248C1168 241 1222 253 1276 270C1330 287 1383 327 1437 348C1491 368 1545 390 1598 395C1652 400 1733 381 1760 378%22 opacity=%220.33%22/%3E%3Cpath d=%22M470 376C496 382 577 410 631 412C685 415 738 410 792 393C846 377 900 339 953 316C1007 293 1061 260 1115 255C1168 250 1222 267 1276 286C1330 304 1383 344 1437 365C1491 385 1545 403 1598 407C1652 411 1733 391 1760 388%22 opacity=%220.31%22/%3E%3Cpath d=%22M470 390C496 396 577 421 631 422C685 424 738 415 792 398C846 381 900 342 953 320C1007 298 1061 267 1115 264C1168 260 1222 282 1276 301C1330 321 1383 361 1437 381C1491 400 1545 416 1598 419C1652 422 1733 401 1760 397%22 opacity=%220.30%22/%3E%3Cpath d=%22M470 404C496 409 577 432 631 432C685 432 738 420 792 402C846 385 900 347 953 325C1007 303 1061 274 1115 272C1168 271 1222 296 1276 317C1330 338 1383 377 1437 396C1491 415 1545 428 1598 430C1652 432 1733 410 1760 406%22 opacity=%220.29%22/%3E%3Cpath d=%22M470 417C496 421 577 443 631 441C685 439 738 426 792 407C846 389 900 352 953 331C1007 310 1061 282 1115 282C1168 282 1222 311 1276 332C1330 354 1383 392 1437 411C1491 429 1545 440 1598 441C1652 442 1733 420 1760 416%22 opacity=%220.27%22/%3E%3Cpath d=%22M470 430C496 434 577 453 631 450C685 447 738 431 792 413C846 394 900 358 953 337C1007 317 1061 291 1115 292C1168 294 1222 325 1276 347C1330 369 1383 407 1437 424C1491 442 1545 451 1598 451C1652 451 1733 430 1760 425%22 opacity=%220.26%22/%3E%3Cpath d=%22M470 443C496 445 577 463 631 459C685 455 738 438 792 419C846 400 900 364 953 345C1007 326 1061 300 1115 303C1168 306 1222 339 1276 362C1330 384 1383 421 1437 437C1491 454 1545 461 1598 461C1652 460 1733 439 1760 435%22 opacity=%220.24%22/%3E%3Cpath d=%22M470 455C496 457 577 472 631 467C685 463 738 444 792 425C846 406 900 372 953 354C1007 335 1061 310 1115 314C1168 317 1222 353 1276 376C1330 398 1383 434 1437 449C1491 465 1545 471 1598 470C1652 470 1733 449 1760 445%22 opacity=%220.23%22/%3E%3Cpath d=%22M470 467C496 468 577 482 631 476C685 470 738 451 792 432C846 413 900 381 953 363C1007 345 1061 321 1115 325C1168 329 1222 367 1276 389C1330 412 1383 446 1437 461C1491 476 1545 481 1598 480C1652 479 1733 459 1760 455%22 opacity=%220.22%22/%3E%3Cpath d=%22M470 478C496 479 577 491 631 485C685 479 738 459 792 440C846 421 900 390 953 373C1007 356 1061 331 1115 336C1168 341 1222 380 1276 402C1330 425 1383 457 1437 472C1491 486 1545 490 1598 489C1652 487 1733 469 1760 465%22 opacity=%220.20%22/%3E%3Cpath d=%22M470 489C496 490 577 500 631 494C685 487 738 467 792 448C846 430 900 401 953 384C1007 367 1061 342 1115 347C1168 352 1222 392 1276 414C1330 437 1383 468 1437 482C1491 496 1545 499 1598 498C1652 497 1733 479 1760 475%22 opacity=%220.19%22/%3E%3Cpath d=%22M470 500C496 501 577 510 631 503C685 496 738 475 792 458C846 440 900 412 953 395C1007 379 1061 353 1115 358C1168 364 1222 403 1276 425C1330 448 1383 478 1437 491C1491 505 1545 507 1598 506C1652 506 1733 489 1760 486%22 opacity=%220.18%22/%3E%3Cpath d=%22M470 511C496 511 577 519 631 512C685 505 738 485 792 467C846 450 900 423 953 407C1007 391 1061 365 1115 369C1168 374 1222 414 1276 436C1330 458 1383 487 1437 500C1491 513 1545 516 1598 515C1652 515 1733 500 1760 497%22 opacity=%220.16%22/%3E%3Cpath d=%22M470 521C496 521 577 529 631 522C685 514 738 495 792 478C846 461 900 436 953 420C1007 403 1061 376 1115 380C1168 384 1222 424 1276 446C1330 467 1383 495 1437 508C1491 521 1545 524 1598 524C1652 525 1733 511 1760 509%22 opacity=%220.15%22/%3E%3C/g%3E%3Cg fill=%22none%22 stroke=%22url%28%23b%29%22%3E%3Cpath d=%22M-160 658C-135 653 -63 641 -15 630C33 619 81 598 130 592C178 586 226 585 275 593C323 601 371 626 420 642C468 658 516 681 565 689C613 696 661 692 710 685C758 678 806 656 855 646C903 635 975 624 1000 620%22 opacity=%220.20%22/%3E%3Cpath d=%22M-160 667C-135 662 -63 650 -15 639C33 629 81 609 130 604C178 598 226 598 275 606C323 615 371 637 420 652C468 667 516 689 565 696C613 702 661 698 710 691C758 684 806 664 855 654C903 644 975 635 1000 631%22 opacity=%220.19%22/%3E%3Cpath d=%22M-160 676C-135 671 -63 659 -15 649C33 639 81 621 130 616C178 611 226 612 275 620C323 627 371 647 420 661C468 675 516 697 565 702C613 708 661 703 710 697C758 690 806 671 855 662C903 653 975 646 1000 643%22 opacity=%220.17%22/%3E%3Cpath d=%22M-160 685C-135 681 -63 668 -15 659C33 649 81 632 130 628C178 624 226 626 275 633C323 640 371 657 420 670C468 683 516 703 565 708C613 714 661 709 710 702C758 696 806 678 855 670C903 662 975 657 1000 654%22 opacity=%220.16%22/%3E%3Cpath d=%22M-160 694C-135 690 -63 678 -15 669C33 660 81 645 130 641C178 637 226 640 275 646C323 653 371 667 420 678C468 689 516 709 565 714C613 719 661 714 710 708C758 702 806 686 855 679C903 673 975 669 1000 667%22 opacity=%220.15%22/%3E%3Cpath d=%22M-160 704C-135 700 -63 688 -15 680C33 671 81 657 130 654C178 651 226 654 275 659C323 665 371 676 420 686C468 696 516 714 565 719C613 724 661 719 710 714C758 709 806 695 855 689C903 683 975 681 1000 679%22 opacity=%220.13%22/%3E%3Cpath d=%22M-160 713C-135 709 -63 698 -15 691C33 683 81 671 130 668C178 664 226 668 275 672C323 676 371 684 420 693C468 701 516 719 565 724C613 728 661 724 710 720C758 715 806 703 855 699C903 694 975 693 1000 692%22 opacity=%220.12%22/%3E%3Cpath d=%22M-160 723C-135 719 -63 709 -15 702C33 695 81 684 130 681C178 678 226 682 275 685C323 688 371 692 420 699C468 706 516 724 565 728C613 733 661 729 710 726C758 722 806 712 855 709C903 705 975 705 1000 704%22 opacity=%220.11%22/%3E%3Cpath d=%22M-160 733C-135 730 -63 720 -15 714C33 708 81 698 130 695C178 692 226 695 275 697C323 698 371 699 420 705C468 710 516 728 565 732C613 737 661 734 710 732C758 730 806 722 855 719C903 717 975 718 1000 717%22 opacity=%220.09%22/%3E%3C/g%3E%3Cg fill=%22%23ffc9bd%22%3E%3Ccircle cx=%22663%22 cy=%22154%22 r=%221.8%22 opacity=%220.41%22/%3E%3Ccircle cx=%22148%22 cy=%22840%22 r=%220.8%22 opacity=%220.30%22/%3E%3Ccircle cx=%22118%22 cy=%22519%22 r=%221%22 opacity=%220.16%22/%3E%3Ccircle cx=%22888%22 cy=%22428%22 r=%220.8%22 opacity=%220.25%22/%3E%3Ccircle cx=%221128%22 cy=%22434%22 r=%220.8%22 opacity=%220.48%22/%3E%3Ccircle cx=%22253%22 cy=%22228%22 r=%220.8%22 opacity=%220.38%22/%3E%3Ccircle cx=%22812%22 cy=%2250%22 r=%221%22 opacity=%220.17%22/%3E%3Ccircle cx=%22272%22 cy=%22296%22 r=%221.8%22 opacity=%220.21%22/%3E%3Ccircle cx=%22241%22 cy=%22584%22 r=%221.3%22 opacity=%220.37%22/%3E%3Ccircle cx=%221396%22 cy=%22185%22 r=%220.8%22 opacity=%220.38%22/%3E%3Ccircle cx=%221308%22 cy=%22192%22 r=%221.3%22 opacity=%220.19%22/%3E%3Ccircle cx=%221458%22 cy=%2264%22 r=%220.8%22 opacity=%220.40%22/%3E%3Ccircle cx=%221016%22 cy=%22696%22 r=%221.8%22 opacity=%220.46%22/%3E%3Ccircle cx=%22953%22 cy=%22599%22 r=%221.8%22 opacity=%220.29%22/%3E%3Ccircle cx=%22508%22 cy=%22813%22 r=%221%22 opacity=%220.43%22/%3E%3Ccircle cx=%22499%22 cy=%2283%22 r=%221.3%22 opacity=%220.36%22/%3E%3Ccircle cx=%22703%22 cy=%22746%22 r=%221.8%22 opacity=%220.27%22/%3E%3Ccircle cx=%22149%22 cy=%22120%22 r=%221.8%22 opacity=%220.22%22/%3E%3Ccircle cx=%22700%22 cy=%22155%22 r=%221.8%22 opacity=%220.32%22/%3E%3Ccircle cx=%221368%22 cy=%2279%22 r=%221.3%22 opacity=%220.29%22/%3E%3Ccircle cx=%22717%22 cy=%22608%22 r=%221.8%22 opacity=%220.38%22/%3E%3Ccircle cx=%22934%22 cy=%2270%22 r=%220.8%22 opacity=%220.53%22/%3E%3Ccircle cx=%22970%22 cy=%22713%22 r=%220.8%22 opacity=%220.17%22/%3E%3Ccircle cx=%221436%22 cy=%22317%22 r=%221.8%22 opacity=%220.26%22/%3E%3Ccircle cx=%22790%22 cy=%22684%22 r=%221.3%22 opacity=%220.16%22/%3E%3Ccircle cx=%22945%22 cy=%22363%22 r=%221%22 opacity=%220.39%22/%3E%3Ccircle cx=%221011%22 cy=%2260%22 r=%221%22 opacity=%220.46%22/%3E%3Ccircle cx=%22264%22 cy=%22756%22 r=%221%22 opacity=%220.31%22/%3E%3Ccircle cx=%221016%22 cy=%2282%22 r=%221%22 opacity=%220.33%22/%3E%3Ccircle cx=%221125%22 cy=%22284%22 r=%221%22 opacity=%220.48%22/%3E%3Ccircle cx=%221126%22 cy=%22285%22 r=%221.8%22 opacity=%220.54%22/%3E%3Ccircle cx=%221398%22 cy=%22389%22 r=%221%22 opacity=%220.21%22/%3E%3Ccircle cx=%22360%22 cy=%22154%22 r=%221%22 opacity=%220.41%22/%3E%3Ccircle cx=%2224%22 cy=%22496%22 r=%221%22 opacity=%220.26%22/%3E%3Ccircle cx=%228%22 cy=%22149%22 r=%221.8%22 opacity=%220.36%22/%3E%3Ccircle cx=%221248%22 cy=%22579%22 r=%221.3%22 opacity=%220.53%22/%3E%3Ccircle cx=%221414%22 cy=%22879%22 r=%220.8%22 opacity=%220.33%22/%3E%3Ccircle cx=%221597%22 cy=%22895%22 r=%221.8%22 opacity=%220.31%22/%3E%3Ccircle cx=%22807%22 cy=%22106%22 r=%221.8%22 opacity=%220.40%22/%3E%3Ccircle cx=%22127%22 cy=%22195%22 r=%220.8%22 opacity=%220.54%22/%3E%3Ccircle cx=%22902%22 cy=%22166%22 r=%220.8%22 opacity=%220.29%22/%3E%3Ccircle cx=%22107%22 cy=%22104%22 r=%220.8%22 opacity=%220.38%22/%3E%3Ccircle cx=%221098%22 cy=%22103%22 r=%221.3%22 opacity=%220.40%22/%3E%3Ccircle cx=%22144%22 cy=%22895%22 r=%221%22 opacity=%220.40%22/%3E%3Ccircle cx=%22304%22 cy=%22649%22 r=%221.3%22 opacity=%220.53%22/%3E%3Ccircle cx=%221233%22 cy=%22372%22 r=%221.8%22 opacity=%220.20%22/%3E%3C/g%3E%3C/svg%3E") 62% 50%/cover no-repeat,radial-gradient(48% 52% at 16% 12%,#7a30298c,transparent),radial-gradient(42% 50% at 78% 74%,#8a35308c,transparent),radial-gradient(50% 60% at 50% 46%,#5a16275c,transparent),radial-gradient(45% 55% at 100% 62%,#4a1a4a80,transparent),radial-gradient(50% 50% at 0 100%,#451a4080,transparent),#280914}
+body{margin:0;min-height:100dvh;color:var(--ink);font:400 16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
 body.watching{overflow:hidden}
 button,input,textarea,a{font:inherit}
 h1,h2,p{margin:0}
@@ -29,16 +31,16 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8p
 button:hover,.btn:hover{background:#c41233}
 button:disabled{opacity:.35;cursor:default}
 .quiet{background:var(--seat);color:var(--ink)}
-.quiet:hover:not(:disabled){background:#521526}
+.quiet:hover:not(:disabled){background:#ffd0da33}
 .icon{width:44px;padding:0;flex:none;background:none;color:var(--ink)}
 .icon:hover:not(:disabled){background:var(--seat)}
-.icon.off{color:#9a7680}
+.icon.off{color:#a98791}
 .icon.on{color:#ff8ba2}
 svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 svg.fill{fill:currentColor}
 :focus-visible{outline:3px solid #ffb3c1;outline-offset:2px}
-input,textarea{border:2px solid #23090f;border-radius:6px;background:#fff;color:#23090f}
-input::placeholder,textarea::placeholder{color:#80606a}
+input,textarea{border:1px solid #ffd0da73;border-radius:8px;background:#ffd0da1f;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:var(--dim);opacity:1}
 form,.row{display:flex;flex-wrap:wrap;gap:8px}
 h1{font-size:clamp(30px,5vw,40px);line-height:1.15;font-weight:700}
 h2{font-size:22px;line-height:1.3}
@@ -47,7 +49,7 @@ small,.by{font-size:14px;font-weight:400;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* 왼쪽 메뉴 (휴대폰에서는 아래쪽 탭) */
-#nav{position:fixed;z-index:3;inset:0 auto calc(var(--bar) + var(--safe)) 0;width:var(--side);padding:22px 12px;display:flex;flex-direction:column;gap:4px;background:var(--floor);overflow-y:auto}
+#nav{position:fixed;z-index:3;inset:0 auto calc(var(--bar) + var(--safe)) 0;width:var(--side);padding:22px 12px;display:flex;flex-direction:column;gap:4px;background:#ffd0da14;border-right:1px solid var(--line);overflow-y:auto}
 #nav .brand{display:flex;align-items:center;gap:10px;margin:0 10px 18px;font-size:24px;font-weight:700;line-height:1.1}
 #nav .brand i{width:30px;height:19px;border-radius:2px;background:#fff;box-shadow:0 0 22px #ff9db288}
 #nav a{display:flex;align-items:center;gap:14px;min-height:46px;padding:6px 12px;border-radius:6px;text-decoration:none;font-weight:600;line-height:1.3}
@@ -61,9 +63,9 @@ body.small .page{padding-bottom:calc(270px + var(--bar) + var(--safe))}
 .page>*{max-width:1080px}
 
 /* 맨 위 링크·찾기 칸: 불 꺼진 상영관의 스크린 */
-#top{margin-left:var(--side);padding:22px 32px 6px;background:radial-gradient(ellipse 70% 190px at 40% 0,#4b1222,transparent 78%)}
+#top{margin-left:var(--side);padding:22px 32px 6px}
 #form{max-width:1080px}
-#link{flex:1 1 260px;min-height:52px;padding:0 16px;border-color:#fff;box-shadow:0 0 50px #ff9db244}
+#link{flex:1 1 260px;min-height:52px;padding:0 16px}
 #form button{min-height:52px}
 #msg{margin-top:8px;color:#ff9db2;font-weight:600}
 #msg:empty,.status:empty{display:none}
@@ -91,11 +93,10 @@ li.off .song,.card.off{opacity:.45}
 .thumb{display:grid;place-items:center;width:100%;aspect-ratio:16/9;border-radius:4px;background:var(--seat) center/cover;color:var(--dim)}
 .thumb.heart{background:var(--red);color:#fff}
 .mixcard .thumb{box-shadow:0 -5px 0 -2px #7a2338,0 -10px 0 -5px #4b1222;margin-top:10px}
-#welcome{padding:clamp(28px,6vw,64px);background:#fff;color:#23090f;border-radius:4px;box-shadow:0 0 90px #ff9db255}
-#welcome p{margin:10px 0 22px;color:#6b434d;max-width:56ch}
-#welcome .quiet{background:#23090f;color:#fff}
+#welcome{padding:clamp(28px,6vw,64px);background:var(--seat);border:1px solid var(--line);border-radius:8px}
+#welcome p{margin:10px 0 22px;color:var(--dim);max-width:56ch}
 #resume{width:100%;justify-content:flex-start;gap:16px;padding:12px;background:var(--seat);color:var(--ink);font-weight:400;text-align:start;white-space:normal}
-#resume:hover{background:#521526}
+#resume:hover{background:#ffd0da33}
 #resume .thumb{width:128px;flex:none}
 #resume b,#resume small{display:block}
 #resume b{font-size:18px;line-height:1.35}
@@ -117,7 +118,7 @@ li.now{margin-inline:-8px;padding-inline:8px;background:var(--seat);border-radiu
 li.now .name{font-weight:700}
 .edit{flex:1;min-height:44px;padding:0 12px}
 .grip{cursor:grab;touch-action:none;color:var(--dim)}
-li.drag{position:relative;z-index:1;background:var(--seat);border-radius:6px}
+li.drag{position:relative;z-index:1;background:#4a1c2b;border-radius:6px}
 
 /* 인기 음악 */
 .chips{display:flex;gap:8px;margin:14px 0 10px;overflow-x:auto;scrollbar-width:none}
@@ -164,6 +165,8 @@ li.drag{position:relative;z-index:1;background:var(--seat);border-radius:6px}
 #queue .song .thumb{width:80px}
 #queue .addrow{margin:0 0 10px}
 #queue .add textarea{flex-basis:150px}
+body.watching.sound #watch{background:none}
+body.watching.sound #nav{display:none}
 body.small #watch{inset:auto 16px calc(var(--bar) + var(--tabs) + var(--safe) + 12px) auto;width:362px;height:204px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--seat),0 12px 50px #000c}
 body.small #watch .screen{--ratio:1.7778!important}
 body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
@@ -177,7 +180,7 @@ body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 
 
 /* 재생 막대 */
-#bar{position:fixed;z-index:5;inset:auto 0 0;height:calc(var(--bar) + var(--safe));padding:4px 16px var(--safe);display:grid;grid-template:28px 1fr/minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"seek seek seek" "info trans side";align-items:center;column-gap:16px;background:#2a0913;box-shadow:0 -1px 0 var(--seat)}
+#bar{position:fixed;z-index:5;inset:auto 0 0;height:calc(var(--bar) + var(--safe));padding:4px 16px var(--safe);display:grid;grid-template:28px 1fr/minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"seek seek seek" "info trans side";align-items:center;column-gap:16px;background:var(--glass);box-shadow:0 -1px 0 var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .seek{grid-area:seek;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 #seek{flex:1;height:28px;margin:0;padding:0;border:0;background:none;accent-color:var(--red);cursor:pointer}
 #binfo{grid-area:info;justify-content:flex-start;gap:12px;padding:0;background:none;color:var(--ink);text-align:start;white-space:normal;line-height:1.35}
@@ -205,7 +208,7 @@ dialog::backdrop{background:#000b}
   body.on{--bar:66px}
   body.watching{--tabs:0px}
   body.on.watching{--bar:178px}
-  #nav{inset:auto 0 0;z-index:6;width:auto;height:calc(var(--tabs) + var(--safe));padding:4px 12px var(--safe);flex-direction:row;overflow:visible;box-shadow:0 -1px 0 var(--seat)}
+  #nav{inset:auto 0 0;z-index:6;width:auto;height:calc(var(--tabs) + var(--safe));padding:4px 12px var(--safe);flex-direction:row;overflow:visible;box-shadow:0 -1px 0 var(--line);background:var(--glass);border:0;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
   #nav .brand,#navlists{display:none}
   #nav a{flex:1;flex-direction:column;justify-content:center;gap:1px;min-height:48px;padding:2px;font-size:13px}
   #nav a[aria-current]{background:none;color:#ff9db2}
@@ -217,7 +220,7 @@ dialog::backdrop{background:#000b}
   .lane{margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px;scrollbar-width:none}
   .lane .card{flex-basis:146px}
   #bar{padding:0 8px 0 10px;height:var(--bar);grid-template:1fr/minmax(0,1fr) auto auto;grid-template-areas:"info trans side";column-gap:2px}
-  body:not(.watching) #bar{bottom:calc(var(--tabs) + var(--safe));background:linear-gradient(90deg,var(--red) var(--p,0%),var(--seat) 0) 0 0/100% 3px no-repeat #2a0913}
+  body:not(.watching) #bar{bottom:calc(var(--tabs) + var(--safe));background:linear-gradient(90deg,var(--red) var(--p,0%),var(--seat) 0) 0 0/100% 3px no-repeat var(--glass)}
   body:not(.watching) :is(.seek,#mix,#prev,#loop,#like,#dots,#lbtn,#qbtn,#fold){display:none}
   body:not(.watching) #play{width:44px;height:44px}
   body.watching #bar{bottom:0;height:calc(var(--bar) + var(--safe));padding:8px 14px var(--safe);grid-template:52px 34px 1fr/minmax(0,1fr) auto;grid-template-areas:"info side" "seek seek" "trans trans"}
