@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>영상만</title>
+<meta name="description" content="유튜브 링크를 붙여넣으면 댓글과 추천 목록 없이 영상만 보여 주고, 노래를 플레이리스트로 이어서 틀어 주는 앱">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 유튜브는 어느 주소에서 재생하는지 알 수 없으면 오류 153을 냅니다. 이 줄은 지우지 마세요. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#17070c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="영상만">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317070c'/%3E%3Crect x='5' y='8' width='22' height='16' rx='2' fill='%23fff'/%3E%3Cpath d='M14 12.500l6 3.500-6 3.500z' fill='%23e0183c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--hall:#17070c;--seat:#3a0d1a;--ink:#fbeef1;--dim:#c9a3ad;--red:#e0183c;--bar:56px;--ratio:1.7778}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--hall);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+button,input,textarea,a{font:inherit}
+h1,h2,p{margin:0}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+button:hover,.btn:hover{background:#c41233}
+button:disabled{opacity:.35;cursor:default}
+.quiet{background:var(--seat);color:var(--ink)}
+.quiet:hover:not(:disabled){background:#521526}
+.icon{width:48px;padding:0;flex:none;background:none;color:var(--ink)}
+.icon:hover:not(:disabled){background:var(--seat)}
+.icon.off{color:#8d6a74}
+.icon.on{color:#ff8ba2}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid #ffb3c1;outline-offset:2px}
+input,textarea{border:2px solid #23090f;border-radius:6px;background:#fff;color:#23090f}
+input::placeholder,textarea::placeholder{color:#80606a}
+form{display:flex;flex-wrap:wrap;gap:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* 첫 화면: 불 꺼진 상영관의 스크린과 그 아래 플레이리스트 */
+#home{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;padding:40px max(16px,env(safe-area-inset-left)) 56px;background:radial-gradient(ellipse 80% 420px at 50% 240px,#4b1222,transparent 75%),var(--hall)}
+.sheet{width:min(100%,820px);display:flex;flex-direction:column;justify-content:center;padding:clamp(28px,6vw,64px);background:#fff;color:#23090f;border-radius:4px;box-shadow:0 0 90px #ff9db255}
+h1{margin:0 0 6px;font-size:clamp(36px,7vw,52px);line-height:1.05;font-weight:700}
+.sheet p{margin:0 0 24px;color:#6b434d}
+.sheet input{flex:1 1 260px;min-height:52px;padding:0 16px}
+.sheet button{min-height:52px}
+.sheet .msg{margin:12px 0 0;color:#b00f2d;font-weight:600}
+.sheet .msg:empty{display:none}
+.sheet .note{margin:12px 0 0;font-size:14px}
+.sheet :focus-visible{outline-color:#e0183c}
+.shelf{width:min(100%,820px)}
+.shelf header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+h2{font-size:22px;line-height:1.3}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:20px 16px}
+.card{display:block;padding:0;background:none;color:inherit;text-align:start;white-space:normal;border-radius:6px}
+.card:hover{background:none}
+.card:hover .thumb{filter:brightness(1.15)}
+.card b,.card small{display:block}
+.card b{margin-top:8px;line-height:1.35}
+small{font-size:14px;font-weight:400;color:var(--dim)}
+.thumb{display:grid;place-items:center;width:100%;aspect-ratio:16/9;border-radius:4px;background:var(--seat) center/cover;color:var(--dim)}
+.empty{color:var(--dim)}
+
+/* 플레이리스트 화면 */
+#listpage{width:min(100%,820px);margin:0 auto;padding:16px 16px 96px}
+#name{width:100%;margin:20px 0 0;padding:4px 0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--ink);font-size:clamp(30px,6vw,42px);font-weight:700;line-height:1.2}
+#name:hover,#name:focus{border-color:var(--red);outline:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 28px}
+.add textarea{flex:1 1 240px;min-height:52px;height:52px;padding:12px 14px;line-height:1.4;resize:vertical}
+.add button{min-height:52px}
+.status{margin:8px 0 0;min-height:1.55em;font-size:14px;color:var(--dim)}
+ol{list-style:none;margin:12px 0 0;padding:0}
+li{display:flex;align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--seat)}
+.song{flex:1;justify-content:flex-start;gap:14px;padding:0;background:none;color:inherit;font-weight:400;text-align:start;white-space:normal;line-height:1.4}
+.song:hover{background:none;color:#ffb3c1}
+.song .thumb{width:96px;flex:none}
+.song .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.bad .name{color:#a07c86;text-decoration:line-through}
+.edit{flex:1;min-height:44px;padding:0 12px}
+.tools{display:flex;flex:none}
+.tools .icon{width:44px}
+@media (max-width:640px){
+  #listpage li{flex-wrap:wrap}
+  #listpage .song{flex-basis:100%}
+  .tools{margin-inline-start:auto}
+  .sheet button,.add button{flex:1}
+}
+
+/* 재생 화면 */
+#watch{height:100dvh;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) auto;background:#000}
+.stage{display:grid;place-items:center;overflow:hidden;container-type:size}
+.screen{width:min(100cqw,calc(100cqh*var(--ratio)));aspect-ratio:var(--ratio);background:#000}
+.screen iframe{display:block;width:100%;height:100%;border:0}
+.panel{padding:24px;text-align:center;max-width:460px}
+.panel h2{margin-bottom:16px;font-size:24px}
+.panel p{margin:-10px 0 20px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#queue{width:340px;overflow-y:auto;padding:16px;background:var(--hall)}
+#queue h2{margin-bottom:12px}
+#savemix{width:100%;margin-bottom:12px}
+.status button{margin-top:4px}
+#queue textarea{flex-basis:160px}
+#queue .song .thumb{width:80px}
+#queue .now{background:var(--seat);margin-inline:-8px;padding-inline:8px;border-radius:6px}
+#queue .now .name{font-weight:700}
+.bar{grid-column:1/-1;height:calc(var(--bar) + env(safe-area-inset-bottom));padding:6px 12px env(safe-area-inset-bottom);display:flex;align-items:flex-start;justify-content:center;gap:8px;background:var(--hall)}
+#deck{display:flex;gap:4px}
+@media (orientation:portrait) and (max-width:900px){
+  #watch.open{grid-template:min(56.25vw,45dvh) minmax(0,1fr) auto/minmax(0,1fr)}
+  #queue{width:auto}
+}
+
+#toast{position:fixed;z-index:5;left:50%;bottom:calc(var(--bar) + 12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border-radius:6px;background:#fff;color:#23090f;box-shadow:0 6px 30px #000a}
+#toast span{padding:6px 8px 6px 0}
+dialog{width:min(420px,calc(100vw - 32px));max-height:80dvh;padding:24px;border:0;border-radius:8px;background:var(--hall);color:var(--ink);box-shadow:0 0 0 1px var(--seat),0 20px 80px #000}
+dialog::backdrop{background:#000b}
+#choices{display:grid;gap:8px;margin:16px 0}
+#choices button{justify-content:space-between;white-space:normal;text-align:start;padding-block:8px}
+</style>
+</head>
+<body>
+
+<main id="home">
+  <div class="sheet">
+    <h1>영상만</h1>
+    <p>유튜브 링크를 붙여넣으면 댓글과 추천 목록 없이 영상만 나와요. 믹스나 재생목록 링크는 이어서 나와요.</p>
+    <form id="form" novalidate>
+      <input id="link" type="url" inputmode="url" autocomplete="off" spellcheck="false" aria-label="유튜브 링크" aria-describedby="msg" placeholder="유튜브 링크 붙여넣기">
+      <button type="submit">영상 보기</button>
+    </form>
+    <p class="msg" id="msg" role="alert"></p>
+    <p class="note" id="local" hidden>지금은 미리보기나 파일로 열려 있어서 영상이 나오지 않을 수 있어요. 웹 주소에 올려서 열어 주세요.</p>
+  </div>
+  <section class="shelf" aria-labelledby="shelft">
+    <header><h2 id="shelft">내 플레이리스트</h2><button type="button" class="quiet" id="make">새로 만들기</button></header>
+    <p class="empty" id="none">노래 링크를 담아 두면 한 곡이 끝날 때마다 다음 곡이 이어서 나와요.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+</main>
+
+<main id="listpage" hidden>
+  <button type="button" class="quiet" id="tohome">처음으로</button>
+  <input id="name" maxlength="60" autocomplete="off" aria-label="플레이리스트 이름">
+  <div class="acts">
+    <button type="button" id="playall">전체 재생</button>
+    <button type="button" class="quiet" id="playmix">섞어서 재생</button>
+    <button type="button" class="quiet" id="droplist">플레이리스트 삭제</button>
+  </div>
+  <form class="add" id="add">
+    <textarea id="songs" rows="1" autocomplete="off" spellcheck="false" aria-label="담을 노래 링크" placeholder="노래 링크 붙여넣기 (여러 개도 한 번에)"></textarea>
+    <button type="submit">담기</button>
+  </form>
+  <p class="status" id="addmsg" role="status"></p>
+  <ol id="tracks"></ol>
+</main>
+
+<main id="watch" hidden>
+  <div class="stage">
+    <div class="screen" id="screen"></div>
+    <div class="panel" id="panel" hidden>
+      <h2 id="ptitle"></h2>
+      <p id="ptext"></p>
+      <div class="row">
+        <button type="button" id="again">다시 보기</button>
+        <a class="btn quiet" id="out" target="_blank" rel="noopener">유튜브에서 열기</a>
+      </div>
+    </div>
+  </div>
+  <aside id="queue" aria-label="곡 목록" hidden>
+    <h2 id="qname"></h2>
+    <button type="button" class="quiet" id="savemix">내 플레이리스트로 저장</button>
+    <form class="add" id="qadd">
+      <textarea id="qsongs" rows="1" autocomplete="off" spellcheck="false" aria-label="담을 노래 링크" placeholder="노래 링크 붙여넣기"></textarea>
+      <button type="submit">담기</button>
+    </form>
+    <p class="status" id="qmsg" role="status"></p>
+    <ol id="qtracks"></ol>
+  </aside>
+  <div class="bar">
+    <button type="button" class="quiet" id="back">다른 영상 보기</button>
+    <button type="button" class="quiet" id="keep">플레이리스트에 담기</button>
+    <div id="deck">
+      <button type="button" class="icon" id="mix"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3M3 18h3c2 0 3.500-2 4.700-4.500M13.500 9C14.800 7.200 16.200 6 18 6h3M18.500 3.500 21 6l-2.500 2.500M18.500 15.500 21 18l-2.500 2.500"/></svg></button>
+      <button type="button" class="icon" id="prev" aria-label="이전 곡" title="이전 곡"><svg viewBox="0 0 24 24"><path d="M19 5v14L8 12zM5 5v14"/></svg></button>
+      <button type="button" class="icon" id="next" aria-label="다음 곡" title="다음 곡"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7zM19 5v14"/></svg></button>
+      <button type="button" class="icon" id="loop"><svg viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/><path id="one" d="M11 10.500l1.500-1v5"/></svg></button>
+      <button type="button" class="icon" id="qbtn" aria-label="곡 목록" title="곡 목록" aria-controls="queue"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+    </div>
+  </div>
+</main>
+
+<div id="toast" role="status" hidden><span id="ttext"></span><button type="button" id="undo">되돌리기</button></div>
+
+<dialog id="pick" aria-labelledby="pickt">
+  <h2 id="pickt">어디에 담을까요?</h2>
+  <div id="choices"></div>
+  <div class="row"><button type="button" id="picknew">새 플레이리스트에 담기</button><button type="button" class="quiet" id="pickx">닫기</button></div>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const onWeb = location.protocol.startsWith('http');         // 웹 주소로 열렸는지 (파일이나 미리보기가 아닌지)
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+/* ---------- 저장 ---------- */
+const KEY = 'only-video.lists', SET = 'only-video.settings';
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const loadLists = () => { const a = read(KEY, []); return Array.isArray(a) ? a.filter(l => l && l.id && Array.isArray(l.tracks)) : []; };
+let lists = loadLists();                                   // [{id, name, tracks:[{v, title, short}]}]
+const opt = { shuffle: false, repeat: 'all', open: null, ...read(SET, {}) };
+const save = () => { if (!write(KEY, lists)) toast('이 브라우저에 저장하지 못했어요. 창을 닫으면 목록이 사라져요.'); };
+const saveOpt = () => write(SET, opt);
+const findList = id => lists.find(l => l.id === id);
+
+/* ---------- 링크 읽기 ---------- */
+// 링크(또는 링크가 섞인 글)에서 영상 번호, 시작 시간, 쇼츠 여부를 찾는다
+function parse(text) {
+  text = text.trim();
+  const m = text.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})(?![\w-])/i);
+  const id = m ? m[1] : /^[\w-]{11}$/.test(text) ? text : null;
+  if (!id) return null;
+  const t = text.match(/[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/i) || [];
+  return { id, start: (t[1]|0)*3600 + (t[2]|0)*60 + (t[3]|0), short: /\/shorts\//i.test(m ? m[0] : '') };
+}
+// 믹스나 재생목록이 붙은 링크면 그 번호를 찾는다
+const parseList = text => /youtu\.?be/i.test(text) && (text.match(/[?&]list=([\w-]{2,})/) || [])[1] || '';
+function parseAll(text) {
+  const found = text.replace(/https?:\/\//gi, ' $&').split(/\s+/).filter(w => /[/.]/.test(w)).map(parse).filter(Boolean);
+  if (found.length) return found;
+  const one = parse(text);
+  return one ? [one] : [];
+}
+
+/* ---------- 곡 제목 ---------- */
+const asking = new Set(), waiting = [];
+let busy = 0;
+const label = t => t.title || (asking.has(t.v) ? '제목 가져오는 중…' : '제목 없는 곡');
+const everyList = () => playing?.mix ? [...lists, playing] : lists;
+function paintTitle(v) {
+  for (const l of everyList()) for (const t of l.tracks) if (t.v === v)
+    document.querySelectorAll(`li[data-v="${v}"] .name`).forEach(n => { n.textContent = label(t); });
+}
+function setTitle(v, title) {
+  let changed = false;
+  for (const l of everyList()) for (const t of l.tracks) if (t.v === v && !t.title && title) { t.title = title; changed = true; }
+  if (changed) save();
+  paintTitle(v);
+}
+async function askTitle(v) {
+  if (asking.has(v)) return;
+  asking.add(v);
+  while (busy >= 4) await new Promise(ok => waiting.push(ok));   // 한꺼번에 너무 많이 묻지 않는다
+  busy++;
+  let title = '';
+  try {
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v));
+    if (r.ok) title = (await r.json()).title || '';
+  } catch {}
+  asking.delete(v);
+  busy--;
+  waiting.shift()?.();
+  setTitle(v, title);
+}
+
+/* ---------- 플레이리스트 고치기 ---------- */
+function newList(tracks = []) {
+  let n = 1;
+  while (lists.some(l => l.name === '플레이리스트 ' + n)) n++;
+  const l = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '플레이리스트 ' + n, tracks };
+  lists.push(l);
+  save();
+  return l;
+}
+function addTo(list, videos) {
+  let added = 0, dup = 0;
+  for (const x of videos) {
+    if (list.tracks.some(t => t.v === x.id)) { dup++; continue; }
+    const known = lists.flatMap(l => l.tracks).find(t => t.v === x.id && t.title);
+    list.tracks.push({ v: x.id, title: known ? known.title : '', short: x.short });
+    added++;
+    if (!known) askTitle(x.id);
+  }
+  if (added) save();
+  return { added, dup };
+}
+// 믹스 링크를 붙여넣었으면 전체를 들을 수 있는 버튼을 붙인다
+function offerMix(msg, text) {
+  const id = parseList(text), v = parse(text);
+  if (!id) return;
+  const b = el('button', 'quiet', id.startsWith('RD') ? '믹스 전체 듣기' : '재생목록 전체 듣기');
+  b.type = 'button';
+  b.addEventListener('click', () => { location.hash = mixHash(id, v?.id); });
+  msg.append(' ', b);
+}
+const mixHash = (id, v) => 'mix=' + id + (v ? '&v=' + v : '');
+function addForm(form, box, msg, getList, after) {
+  const go = () => {
+    const text = box.value, list = getList(), found = parseAll(text);
+    if (!list) return;
+    if (!found.length) {
+      msg.textContent = !text.trim() ? '노래 링크를 먼저 붙여넣어 주세요.'
+        : parseList(text) ? '이 링크에는 노래 여러 곡이 들어 있어요. '
+        : '유튜브 영상 링크가 아니에요. 영상 주소를 다시 복사해 주세요.';
+      offerMix(msg, text);
+      return;
+    }
+    const { added, dup } = addTo(list, found);
+    msg.textContent = [added && `${added}곡을 담았어요.`, dup && (added ? `${dup}곡은 이미 있어서 건너뛰었어요.` : '이미 담겨 있는 곡이에요.')].filter(Boolean).join(' ');
+    offerMix(msg, text);
+    box.value = '';
+    after();
+  };
+  form.addEventListener('submit', e => { e.preventDefault(); go(); box.focus(); });
+  box.addEventListener('paste', () => setTimeout(() => { if (parseAll(box.value).length) go(); }));
+  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } });
+}
+
+/* ---------- 알림 ---------- */
+let toastTimer, undoFn;
+function toast(text, undo) {
+  clearTimeout(toastTimer);
+  undoFn = undo;
+  $('ttext').textContent = text;
+  $('undo').hidden = !undo;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 7000 : 4000);
+}
+$('undo').addEventListener('click', () => { $('toast').hidden = true; undoFn?.(); });
+
+/* ---------- 화면 그리기 ---------- */
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON = { up: ['위로', 'M12 19V5M6 11l6-6 6 6'], down: ['아래로', 'M12 5v14M6 13l6 6 6-6'], name: ['이름 바꾸기', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'], drop: ['빼기', 'M6 6l12 12M18 6 6 18'] };
+const bad = new Set();
+function thumb(v) {
+  const t = el('span', 'thumb');
+  if (v) t.style.backgroundImage = `url("https://i.ytimg.com/vi/${v}/mqdefault.jpg")`;
+  else t.innerHTML = svg('M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
+  return t;
+}
+function songRow(t) {
+  const li = el('li', bad.has(t.v) ? 'bad' : ''), b = el('button', 'song');
+  li.dataset.v = t.v;
+  b.type = 'button';
+  b.dataset.a = 'play';
+  b.append(thumb(t.v), el('span', 'name', label(t)));
+  li.append(b);
+  return li;
+}
+function drawHome() {
+  $('none').hidden = lists.length > 0;
+  $('cards').replaceChildren(...lists.map(l => {
+    const b = el('button', 'card');
+    b.type = 'button';
+    b.append(thumb(l.tracks[0]?.v), el('b', '', l.name), el('small', '', l.tracks.length ? l.tracks.length + '곡' : '비어 있음'));
+    b.addEventListener('click', () => { location.hash = 'list=' + l.id; });
+    return b;
+  }));
+}
+function drawList() {
+  const n = openList.tracks.length;
+  $('playall').disabled = $('playmix').disabled = !n;
+  $('tracks').replaceChildren(...openList.tracks.map((t, i) => {
+    const li = songRow(t), box = el('div', 'tools');
+    for (const [k, [text, d]] of Object.entries(ICON)) {
+      const b = el('button', 'icon');
+      b.type = 'button';
+      b.dataset.a = k;
+      b.title = text;
+      b.setAttribute('aria-label', text);
+      b.innerHTML = svg(d);
+      b.disabled = (k === 'up' && !i) || (k === 'down' && i === n - 1);
+      box.append(b);
+    }
+    li.append(box);
+    return li;
+  }));
+}
+function drawQueue() {
+  if (!playing) return;
+  $('qname').textContent = playing.name;
+  $('savemix').hidden = !playing.mix || playing.tracks.length < 2;
+  $('qtracks').replaceChildren(...playing.tracks.map(t => {
+    const li = songRow(t);
+    if (t.v === current?.id) { li.classList.add('now'); li.querySelector('.song').setAttribute('aria-current', 'true'); }
+    return li;
+  }));
+}
+
+/* ---------- 플레이어 ---------- */
+let holder = null, current = null, playing = null, openList = null, turn = 0, api = null, mixed = [], fails = 0;
+
+function loadApi() {
+  return api ||= new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    const broke = () => { api = null; s.remove(); fail(); };
+    const timer = setTimeout(broke, 15000);
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(timer); ok(window.YT); };
+    s.onerror = () => { clearTimeout(timer); broke(); };
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.append(s);
+  });
+}
+function clear() {
+  turn++;
+  try { holder?.player.destroy(); } catch {}
+  holder = null;
+  $('screen').replaceChildren();
+}
+function panel(title, text, { link = false, again = '다시 보기' } = {}) {
+  clear();
+  $('screen').hidden = true;
+  $('panel').hidden = false;
+  $('ptitle').textContent = title;
+  $('ptext').textContent = text;
+  $('ptext').hidden = !text;
+  $('again').textContent = again;
+  $('out').hidden = !link;
+  $('out').href = current.id ? 'https://www.youtube.com/watch?v=' + current.id : 'https://www.youtube.com/playlist?list=' + playing.mix;
+}
+const errors = {
+  2: ['링크가 잘못됐어요', '링크를 다시 복사해서 붙여넣어 주세요.'],
+  100: ['볼 수 없는 영상이에요', '삭제됐거나 비공개로 바뀐 영상이에요.'],
+  101: ['유튜브에서만 볼 수 있어요', '올린 사람이 다른 곳에서 재생하지 못하게 막아 둔 영상이에요.'],
+  153: ['여기서는 재생할 수 없어요', '유튜브가 이 앱의 주소를 확인하지 못했어요. 앱을 웹 주소에 올려서 열어 주세요.']
+};
+errors[150] = errors[101];
+
+function onState(state, player) {
+  if (state === 1) {
+    fails = 0;
+    if (bad.delete(current.id)) drawQueue();
+    const d = player?.getVideoData?.();
+    if (d?.title && d.video_id === current.id) { setTitle(d.video_id, d.title); document.title = d.title; }
+  }
+  if (state !== 0) return;
+  // 끝나면 추천 영상이 뜨기 전에 다음 곡으로 넘기거나 플레이어를 치운다
+  if (!playing) panel('영상이 끝났어요', '');
+  else if (opt.repeat === 'one') play(current);
+  else step(1, true);
+}
+function onError(code) {
+  const e = errors[code] || ['재생하지 못했어요', '잠시 뒤 다시 시도해 주세요.'];
+  if (!playing || code === 153) return panel(...e, { link: true });
+  const t = playing.tracks.find(t => t.v === current.id);
+  bad.add(current.id);
+  if (++fails >= playing.tracks.length) return panel('재생할 수 있는 곡이 없어요', '담긴 곡이 모두 삭제됐거나 유튜브에서만 볼 수 있는 영상이에요.', { again: '다시 시도' });
+  toast(`재생할 수 없는 곡을 건너뛰었어요: ${t ? label(t) : ''}`);
+  step(1, true);
+}
+
+async function play(v) {
+  current = v;
+  $('panel').hidden = true;
+  $('screen').hidden = false;
+  $('watch').style.setProperty('--ratio', v.short ? 0.5625 : 1.7778);
+  // 플레이어를 그대로 두고 영상만 바꿔야 휴대폰에서도 다음 곡이 저절로 나온다
+  if (holder) {
+    if (holder.ready) holder.player.loadVideoById({ videoId: v.id, startSeconds: v.start || 0 });
+    return;
+  }
+  const first = v.id;
+  build({ videoId: first, start: v.start || 0 }, () => { if (current.id !== first) play(current); });
+}
+// 플레이어를 새로 만든다. 준비되면 ready를 부른다
+async function build({ videoId, start = 0, quiet = false }, ready) {
+  clear();
+  const mine = turn;
+  let YT;
+  try { YT = await loadApi(); }
+  catch { if (mine === turn) panel(...(onWeb ? ['유튜브에 연결하지 못했어요', '인터넷 연결을 확인하고 다시 눌러 주세요.'] : ['여기서는 영상을 틀 수 없어요', '미리보기나 파일로 열면 유튜브가 막힐 수 있어요. 웹 주소에 올려서 열어 주세요.']), { link: true, again: '다시 시도' }); return; }
+  if (mine !== turn) return;
+  const box = document.createElement('div'), me = holder = { ready: false, quiet };
+  $('screen').append(box);
+  const vars = { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, start };
+  if (onWeb) vars.origin = location.origin;
+  me.player = new YT.Player(box, {
+    width: '100%', height: '100%', ...(videoId && { videoId }), playerVars: vars,
+    events: {
+      onReady: () => { me.ready = true; if (holder === me) ready(me); },
+      onStateChange: e => { if (holder === me && !me.quiet) onState(e.data, me.player); },
+      onError: e => { if (holder === me && (!me.quiet || e.data === 153)) onError(e.data); }
+    }
+  });
+}
+
+/* ---------- 유튜브 믹스와 재생목록 ---------- */
+// 유튜브 플레이어에 목록을 걸어 곡 번호만 받아 온 뒤, 우리 앱의 곡 목록으로 바꿔서 튼다
+function startMix(id, v) {
+  const radio = id.startsWith('RD');
+  watch({ id: '', mix: id, name: radio ? '유튜브 믹스' : '유튜브 재생목록', tracks: v ? [{ v, title: '', short: false }] : [] });
+  current = { id: v };
+  $('panel').hidden = true;
+  $('screen').hidden = false;
+  $('watch').style.setProperty('--ratio', 1.7778);
+  $('qmsg').textContent = '곡 목록을 가져오는 중…';
+  drawQueue();
+  build({ quiet: true }, async me => {
+    me.player.cuePlaylist({ listType: 'playlist', list: id });
+    let ids = null;
+    for (let i = 0; i < 80 && holder === me && !ids?.length; i++) {
+      await new Promise(ok => setTimeout(ok, 100));
+      if (holder === me) ids = me.player.getPlaylist?.();
+    }
+    if (holder !== me) return;
+    me.quiet = false;
+    ids = [...new Set([...(v && !ids?.includes(v) ? [v] : []), ...(ids || [])])];
+    $('qmsg').textContent = '';
+    if (!ids.length) return panel('곡 목록을 가져오지 못했어요', '비공개 목록이거나 삭제된 목록일 수 있어요.', { again: '다시 시도' });
+    if (ids.length < 2) toast('곡 목록을 가져오지 못해서 이 노래만 틀어요.');
+    const mine = playing.tracks;
+    playing.tracks = [...ids.map(x => mine.find(t => t.v === x) || { v: x, title: lists.flatMap(l => l.tracks).find(t => t.v === x)?.title || '', short: false }), ...mine.filter(t => !ids.includes(t.v))];
+    playing.tracks.forEach(t => { if (!t.title) askTitle(t.v); });
+    fails = 0;
+    const first = v || ids[0];
+    mixed = shuffled(first);
+    playTrack(first);
+  });
+}
+$('savemix').addEventListener('click', () => {
+  const l = newList(playing.tracks.map(t => ({ ...t })));
+  const title = playing.tracks[0].title;
+  l.name = title ? title.slice(0, 57) + (playing.mix.startsWith('RD') ? ' 믹스' : '') : playing.name;
+  save();
+  playing = l;
+  try { history.replaceState(null, '', `#play=${l.id}&v=${current.id}`); } catch {}
+  drawQueue();
+  toast(`${l.tracks.length}곡을 저장했어요. 나가기를 누르면 이름과 순서를 바꿀 수 있어요.`);
+});
+
+/* ---------- 이어 듣기 ---------- */
+function shuffled(first) {
+  const a = playing.tracks.map(t => t.v).filter(v => v !== first);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return first ? [first, ...a] : a;
+}
+function order() {
+  const all = playing.tracks.map(t => t.v);
+  if (!opt.shuffle) return all;
+  mixed = mixed.filter(v => all.includes(v));
+  return mixed = [...mixed, ...all.filter(v => !mixed.includes(v))];
+}
+function playTrack(v) {
+  const t = playing.tracks.find(t => t.v === v);
+  if (!t) return;
+  // 미리보기 창(about:srcdoc)에서는 주소를 바꿀 수 없다. 주소가 안 바뀌어도 재생은 계속한다
+  try { history.replaceState(null, '', '#' + (playing.mix ? mixHash(playing.mix, v) : `play=${playing.id}&v=${v}`)); } catch {}
+  document.title = t.title || '영상만';
+  play({ id: v, start: 0, short: t.short });
+  drawQueue();
+  $('qtracks').querySelector('.now')?.scrollIntoView({ block: 'nearest' });
+}
+function step(d, auto) {
+  let q = order(), i = q.indexOf(current.id) + d;
+  if (!q.length) return;
+  if (i >= q.length) {
+    if (auto && opt.repeat === 'off') return panel('플레이리스트가 끝났어요', '', { again: '처음부터 듣기' });
+    if (opt.shuffle) { q = mixed = shuffled(); if (q.length > 1 && q[0] === current.id) q.push(q.shift()); }
+    i = 0;
+  }
+  playTrack(q[i < 0 ? q.length - 1 : i]);
+}
+
+/* ---------- 화면 옮기기 ---------- */
+function show(id) {
+  for (const x of ['home', 'listpage', 'watch']) $(x).hidden = x !== id;
+  if (id !== 'watch') { clear(); playing = null; document.title = '영상만'; }
+}
+function paintDeck() {
+  const tall = matchMedia('(orientation:portrait) and (max-width:900px)').matches;
+  const open = !!playing && (opt.open ?? (tall || !!playing.mix));
+  $('queue').hidden = !open;
+  $('watch').classList.toggle('open', open);
+  $('qbtn').setAttribute('aria-expanded', open);
+  $('qbtn').className = 'icon ' + (open ? 'on' : '');
+  const on = (id, active, text) => { $(id).className = 'icon ' + (active ? 'on' : 'off'); $(id).title = text; $(id).setAttribute('aria-label', text); };
+  on('mix', opt.shuffle, opt.shuffle ? '섞어 듣기 켜짐' : '섞어 듣기 꺼짐');
+  on('loop', opt.repeat !== 'off', { all: '전체 반복', one: '한 곡 반복', off: '반복 꺼짐' }[opt.repeat]);
+  $('one').style.display = opt.repeat === 'one' ? '' : 'none';
+}
+function watch(list) {
+  show('watch');
+  playing = list;
+  $('deck').hidden = !list;
+  $('keep').hidden = !!list;
+  $('back').textContent = list ? '나가기' : '다른 영상 보기';
+  $('qmsg').textContent = '';
+  paintDeck();
+}
+function route() {
+  const p = new URLSearchParams(location.hash.slice(1)), v = p.get('v') || '';
+  if ($('pick').open) $('pick').close();
+  clear();
+  const list = findList(p.get('play') || p.get('list'));
+  if (p.has('play') && list?.tracks.length) {
+    watch(list);
+    fails = 0;
+    const first = list.tracks.some(t => t.v === v) ? v : opt.shuffle ? shuffled()[0] : list.tracks[0].v;
+    mixed = shuffled(first);
+    return playTrack(first);
+  }
+  if (/^[\w-]{2,}$/.test(p.get('mix') || '')) return startMix(p.get('mix'), /^[\w-]{11}$/.test(v) ? v : '');
+  if (list) {
+    openList = list;
+    show('listpage');
+    $('name').value = list.name;
+    $('addmsg').textContent = '';
+    list.tracks.forEach(t => { if (!t.title) askTitle(t.v); });
+    drawList();
+    return scrollTo(0, 0);
+  }
+  if (!p.has('play') && /^[\w-]{11}$/.test(v)) {
+    watch(null);
+    return play({ id: v, start: parseInt(p.get('t')) || 0, short: p.get('s') === '1' });
+  }
+  show('home');
+  $('link').value = '';
+  $('msg').textContent = '';
+  drawHome();
+  scrollTo(0, 0);
+  $('link').focus({ preventScroll: true });
+}
+
+/* ---------- 버튼 ---------- */
+function submit() {
+  const text = $('link').value, v = parse(text), mix = parseList(text);
+  if (mix) { location.hash = mixHash(mix, v?.id); return; }
+  if (!v) {
+    $('msg').textContent = text.trim() ? '유튜브 영상 링크가 아니에요. 영상 주소를 다시 복사해 주세요.' : '링크를 먼저 붙여넣어 주세요.';
+    $('link').focus();
+    return;
+  }
+  location.hash = 'v=' + v.id + (v.start ? '&t=' + v.start : '') + (v.short ? '&s=1' : '');
+}
+$('form').addEventListener('submit', e => { e.preventDefault(); submit(); });
+$('link').addEventListener('input', () => { $('msg').textContent = ''; });
+$('link').addEventListener('paste', () => setTimeout(() => { if (parse($('link').value) || parseList($('link').value)) submit(); }));
+
+$('make').addEventListener('click', () => {
+  location.hash = 'list=' + newList().id;
+  addEventListener('hashchange', () => $('name').select(), { once: true });
+});
+$('tohome').addEventListener('click', () => { location.hash = ''; });
+$('name').addEventListener('input', () => { openList.name = $('name').value.trim() || '이름 없는 플레이리스트'; save(); });
+$('name').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) $('songs').focus(); });
+$('name').addEventListener('blur', () => { if (openList) $('name').value = openList.name; });
+$('playall').addEventListener('click', () => { opt.shuffle = false; saveOpt(); location.hash = `play=${openList.id}`; });
+$('playmix').addEventListener('click', () => { opt.shuffle = true; saveOpt(); location.hash = `play=${openList.id}`; });
+$('droplist').addEventListener('click', () => {
+  const l = openList, i = lists.indexOf(l);
+  lists.splice(i, 1);
+  save();
+  location.hash = '';
+  toast(`'${l.name}' 삭제함`, () => { lists.splice(i, 0, l); save(); if (!$('home').hidden) drawHome(); });
+});
+addForm($('add'), $('songs'), $('addmsg'), () => openList, drawList);
+addForm($('qadd'), $('qsongs'), $('qmsg'), () => playing, drawQueue);
+
+function rename(li, t) {
+  const box = el('input', 'edit'), song = li.querySelector('.song');
+  let done = false;
+  const end = keep => {
+    if (done) return;
+    done = true;
+    if (keep && box.value.trim()) { t.title = box.value.trim(); save(); }
+    drawList();
+  };
+  box.value = t.title;
+  box.maxLength = 120;
+  box.setAttribute('aria-label', '곡 이름');
+  song.replaceWith(box);
+  box.select();
+  box.addEventListener('blur', () => end(true));
+  box.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') end(true);
+    if (e.key === 'Escape') end(false);
+  });
+}
+$('tracks').addEventListener('click', e => {
+  const b = e.target.closest('button'), li = b?.closest('li');
+  if (!li) return;
+  const l = openList, a = l.tracks, i = a.findIndex(t => t.v === li.dataset.v), t = a[i], act = b.dataset.a;
+  if (!t) return;
+  if (act === 'play') { location.hash = `play=${l.id}&v=${t.v}`; return; }
+  if (act === 'name') return rename(li, t);
+  if (act === 'drop') {
+    a.splice(i, 1);
+    toast(`뺐어요: ${label(t)}`, () => { a.splice(i, 0, t); save(); if (openList === l && !$('listpage').hidden) drawList(); });
+  } else {
+    const j = act === 'up' ? i - 1 : i + 1;
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  save();
+  drawList();
+  const again = $('tracks').querySelector(`li[data-v="${t.v}"] [data-a="${act}"]`);
+  (again?.disabled ? again.parentNode.querySelector(':not(:disabled)') : again)?.focus();
+});
+$('qtracks').addEventListener('click', e => {
+  const li = e.target.closest('button')?.closest('li');
+  if (li) { fails = 0; playTrack(li.dataset.v); }
+});
+
+$('again').addEventListener('click', () => {
+  if (!playing) return play({ ...current, start: 0 });
+  if (playing.mix && playing.tracks.length < 2) return startMix(playing.mix, current.id);
+  fails = 0;
+  playTrack(order()[0]);
+});
+$('back').addEventListener('click', () => { location.hash = playing?.id ? 'list=' + playing.id : ''; });
+$('prev').addEventListener('click', () => { fails = 0; step(-1); });
+$('next').addEventListener('click', () => { fails = 0; step(1); });
+$('mix').addEventListener('click', () => { opt.shuffle = !opt.shuffle; mixed = shuffled(current.id); saveOpt(); paintDeck(); });
+$('loop').addEventListener('click', () => { opt.repeat = { all: 'one', one: 'off', off: 'all' }[opt.repeat] || 'all'; saveOpt(); paintDeck(); });
+$('qbtn').addEventListener('click', () => { opt.open = $('queue').hidden; saveOpt(); paintDeck(); });
+
+$('keep').addEventListener('click', () => {
+  $('choices').replaceChildren(...lists.map(l => {
+    const b = el('button', 'quiet');
+    b.type = 'button';
+    b.append(el('span', '', l.name), el('small', '', l.tracks.length + '곡'));
+    b.addEventListener('click', () => put(l));
+    return b;
+  }));
+  $('pick').showModal();
+});
+function put(l) {
+  const { added } = addTo(l, [current]);
+  $('pick').close();
+  toast(added ? `'${l.name}'에 담았어요.` : `'${l.name}'에 이미 있는 곡이에요.`);
+}
+$('picknew').addEventListener('click', () => put(newList()));
+$('pickx').addEventListener('click', () => $('pick').close());
+
+// 다른 창에서 목록을 고치면 여기에도 반영한다
+addEventListener('storage', e => {
+  if (e.key !== KEY) return;
+  lists = loadLists();
+  if (!$('home').hidden) drawHome();
+  else if (!$('listpage').hidden) route();
+  else if (playing) { playing = findList(playing.id) || playing; drawQueue(); }
+});
+addEventListener('hashchange', route);
+matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintDeck);
+$('local').hidden = onWeb;
+route();
+}
+</script>
+</body>
+</html>
