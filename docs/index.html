@@ -76,6 +76,12 @@ body.small .page{padding-bottom:calc(270px + var(--bar) + var(--safe))}
 #offline p{flex:1 1 220px;font-weight:600}
 #offrow{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px;padding:14px 16px;border-radius:6px;background:var(--seat)}
 #offrow b,#offrow small{display:block}
+#down{margin-top:28px;padding:18px 16px;border-radius:6px;background:var(--seat)}
+#down .note{margin:4px 0 12px}
+#durl{flex:1 1 220px;min-height:48px;padding:0 14px}
+#dform button{min-height:48px}
+#dmsg{margin-top:10px;font-size:15px}
+#dopen{margin-top:10px}
 li.off .song,.card.off{opacity:.45}
 
 /* 첫 화면 */
@@ -302,6 +308,13 @@ dialog::backdrop{background:#000b}
 <main class="page" id="library" hidden>
   <header><h1>보관함</h1><div class="row"><button type="button" class="quiet mklist">새로 만들기</button><button type="button" class="quiet pickfile">내 파일 넣기</button></div></header>
   <div class="cards" id="libcards"></div>
+  <section id="down" aria-labelledby="downt">
+    <h2 id="downt">영상 다운</h2>
+    <p class="note">mp4처럼 파일이 바로 열리는 주소를 넣으면 앱에 저장돼요. 유튜브 영상은 받을 수 없어요.</p>
+    <form id="dform"><input id="durl" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-label="영상 파일 주소" placeholder="영상 파일 주소 붙여넣기"><button type="submit" id="dgo">다운</button><button type="button" class="quiet" id="dstop" hidden>그만 받기</button></form>
+    <p class="status" id="dmsg" role="status"></p>
+    <a class="btn quiet" id="dopen" target="_blank" rel="noopener noreferrer" hidden>새 창에서 열기</a>
+  </section>
   <div id="offrow" hidden><div><b>데이터 없이 듣기</b><small id="offcount"></small></div><button type="button" class="offplay">재생</button></div>
   <header style="margin-top:36px"><h2 id="allt"></h2><button type="button" class="quiet" id="allmix">섞어서 재생</button></header>
   <p class="dim" id="allnone">플레이리스트에 담거나 좋아요를 누른 노래가 여기에 모여요.</p>
@@ -405,7 +418,7 @@ const svg = (d, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" class=
 const D = {
   heart: 'M12 20s-8-5-8-11a4.500 4.500 0 0 1 8-2.800A4.500 4.500 0 0 1 20 9c0 6-8 11-8 11z',
   note: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
-  play: 'M8 5v14l11-7z', pause: 'M8 5v14M16 5v14', dots: 'M5 12h.01M12 12h.01M19 12h.01', drop: 'M6 6l12 12M18 6 6 18',
+  get: 'M12 4v11M7 11l5 5 5-5M5 20h14', play: 'M8 5v14l11-7z', pause: 'M8 5v14M16 5v14', dots: 'M5 12h.01M12 12h.01M19 12h.01', drop: 'M6 6l12 12M18 6 6 18',
   name: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', next: 'M4 7h11M4 12h7M4 17h7M15 12v8l6-4z', add: 'M4 7h12M4 12h12M4 17h7M18 14v6M15 17h6',
   radio: 'M12 12h.01M8.500 8.500a5 5 0 0 0 0 7M15.500 8.500a5 5 0 0 1 0 7M5.500 5.500a9 9 0 0 0 0 13M18.500 5.500a9 9 0 0 1 0 13', moon: 'M20 14A8 8 0 1 1 10 4a6.500 6.500 0 0 0 10 10z',
   out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', down: 'M5 9l7 7 7-7', up: 'M5 15l7-7 7 7'
@@ -771,6 +784,85 @@ async function sweep() {
 }
 
 
+/* ---------- 영상 파일 주소로 받기 ---------- */
+// mp4 같은 파일이 바로 열리는 주소만 받는다. 유튜브 영상은 받지 않는다
+const SAVED = 'saved', TUBE = /(^|\.)(youtube(-nocookie)?\.com|youtu\.be|googlevideo\.com|ytimg\.com|youtubekids\.com)$/i;
+const MEDIA = /\.(mp3|m4a|aac|wav|ogg|flac|mp4|m4v|mov|webm)$/i;
+const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/flac': 'flac', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+const webUrl = text => { try { const u = new URL(text.trim()); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
+const isFileUrl = text => { const u = webUrl(text); return !!u && !TUBE.test(u.hostname) && MEDIA.test(u.pathname); };
+let getter = null;
+function dsay(text, link) { $('dmsg').textContent = text; $('dopen').hidden = !link; if (link) $('dopen').href = link; }
+async function getFile(text) {
+  if (getter) return;
+  if (!text.trim()) { dsay('영상 파일 주소를 붙여넣어 주세요.'); return $('durl').focus(); }
+  const u = webUrl(text);
+  if (!u) return dsay('주소가 아니에요. https://로 시작하는 파일 주소를 붙여넣어 주세요.');
+  if (TUBE.test(u.hostname)) return dsay('유튜브 영상은 받을 수 없어요. 맨 위 칸에 붙여넣으면 바로 볼 수 있어요.');
+  if (u.protocol === 'http:' && location.protocol === 'https:') u.protocol = 'https:';
+  if (offline()) return dsay('인터넷이 있을 때 받을 수 있어요.');
+  const mine = getter = new AbortController();
+  $('dgo').disabled = true;
+  $('dstop').hidden = false;
+  dsay('연결하는 중…');
+  let reached = false;
+  try {
+    const r = await fetch(u, { signal: mine.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    reached = true;
+    if (!r.ok) return dsay(`파일을 찾지 못했어요. 주소를 다시 확인해 주세요. (${r.status})`);
+    const end = new URL(r.url || u), type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (TUBE.test(end.hostname)) return dsay('유튜브 영상은 받을 수 없어요.');
+    if (!/^(audio|video)\//.test(type) && !(/^(application\/(octet-stream|ogg|mp4)|)$/.test(type) && MEDIA.test(end.pathname))) return dsay('이 주소는 영상 파일이 아니라 사이트 화면이에요. mp4처럼 파일이 바로 열리는 주소를 넣어 주세요.');
+    const total = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0, parts = [];
+    let got = 0, last = '';
+    for (const rd = r.body.getReader();;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      const now = total ? `받는 중… ${Math.min(99, Math.floor(got / total * 100))}% (${(total / 1e6).toFixed(1)}MB)` : `받는 중… ${(got / 1e6).toFixed(1)}MB`;
+      if (now !== last) dsay(last = now);
+    }
+    if (!got || got < total) throw new Error('cut');
+    let name = (MEDIA.test(end.pathname) ? end : u).pathname.split('/').pop();
+    try { name = decodeURIComponent(name); } catch {}
+    if (!MEDIA.test(name)) name = (name || '받은 영상') + '.' + (EXT[type] || (type.startsWith('audio/') ? 'mp3' : 'mp4'));
+    let l = lists.find(l => l.id === SAVED);
+    const fresh = !l;
+    if (fresh) l = { id: SAVED, name: '받은 파일', tracks: [] };
+    const n = l.tracks.length;
+    if (fresh) lists.push(l);
+    await addFiles(l, [new File(parts, name.replaceAll('_', ' '), { type: /^(audio|video)\//.test(type) ? type : '' })], $('dmsg'));
+    if (l.tracks.length > n) { $('durl').value = ''; dsay(`받았어요: ${l.tracks.at(-1).title}. '${l.name}'에 있고, 인터넷이 없어도 나와요.`); }
+    else if (fresh) lists.splice(lists.indexOf(l), 1);
+    if (playing === l) { drawQueue(); paintBar(); }
+  } catch (e) {
+    if (mine.signal.aborted) dsay('그만 받았어요.');
+    else if (reached) dsay('받다가 끊겼어요. 다시 눌러 주세요.');
+    else dsay('이 사이트는 앱에서 바로 받는 걸 막아 뒀거나 주소가 틀렸어요. 새 창에서 열어 직접 저장한 뒤 내 파일 넣기로 넣을 수 있어요.', u.href);
+  } finally {
+    getter = null;
+    $('dgo').disabled = false;
+    $('dstop').hidden = true;
+    redraw();
+  }
+}
+$('dform').addEventListener('submit', e => { e.preventDefault(); getFile($('durl').value); });
+$('dstop').addEventListener('click', () => getter?.abort());
+// 앱 안의 내 파일을 기기의 다운로드 폴더로 꺼낸다
+async function exportSong(t) {
+  const r = await songs('readonly', s => s.get(t.v)).catch(() => null);
+  if (!r) return toast('파일을 찾지 못했어요.');
+  const a = el('a'), url = URL.createObjectURL(r.blob);
+  a.href = url;
+  a.download = ((t.by ? t.by + ' - ' : '') + t.title).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120) + '.' + (EXT[r.blob.type] || (t.video ? 'mp4' : 'mp3'));
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 6e4);
+  toast('기기의 다운로드 폴더에 저장했어요.');
+}
+
 /* ---------- 알림과 메뉴 ---------- */
 let toastTimer, undoFn;
 function toast(text, undo) {
@@ -821,6 +913,7 @@ function songMenu(t, { list, row, player } = {}) {
     player && ['moon', '잠들기 예약', sleepMenu, sleepText()],
     row && ['name', '이름 바꾸기', () => rename(row, t)],
     list && ['drop', '이 목록에서 빼기', () => dropSong(list, t)],
+    t.file && ['get', '기기에 파일로 저장', () => exportSong(t)],
     !t.file && ['out', '유튜브에서 열기', 'https://www.youtube.com/watch?v=' + t.v],
     player && ['drop', '그만 듣기', stop]
   ]);
@@ -1489,6 +1582,7 @@ $('form').addEventListener('submit', e => {
   const text = $('link').value.trim(), h = linkHash(text);
   if (h) return go(h);
   if (!text) { $('msg').textContent = '유튜브 링크를 붙여넣거나 노래 이름을 적어 주세요.'; $('link').focus(); return; }
+  if (isFileUrl(text)) { $('durl').value = text; $('link').value = ''; go('library'); setTimeout(() => $('down').scrollIntoView({ block: 'center' }), 80); return getFile(text); }
   if (/^https?:/i.test(text)) { $('msg').textContent = '유튜브 영상 링크가 아니에요. 영상 주소를 다시 복사해 주세요.'; return; }
   $('found').querySelector('.song')?.click();
 });
