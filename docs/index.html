@@ -66,7 +66,7 @@ body.small .page{padding-bottom:calc(270px + var(--bar) + var(--safe))}
 #top{margin-left:var(--side);padding:22px 32px 6px}
 #form{max-width:1080px}
 #link{flex:1 1 260px;min-height:52px;padding:0 16px}
-#form button{min-height:52px}
+#form button{min-height:52px;min-width:66px}
 #msg{margin-top:8px;color:#ff9db2;font-weight:600}
 #msg:empty,.status:empty{display:none}
 .note{margin-top:10px;font-size:14px;color:var(--dim)}
@@ -75,6 +75,24 @@ body.small .page{padding-bottom:calc(270px + var(--bar) + var(--safe))}
 #offline{margin:14px 32px 0 calc(var(--side) + 32px);max-width:1080px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 16px;border-radius:6px;background:#fbeef1;color:#23090f}
 #offline p{flex:1 1 220px;font-weight:600}
 #offrow{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px;padding:14px 16px;border-radius:6px;background:var(--seat)}
+#ybox{margin-top:34px}
+#ybox .row{margin-top:16px}
+#ymsg,#kmsg{margin-top:10px;color:#ffb3c1;font-weight:600}
+#ymsg:empty,#kmsg:empty{display:none}
+#ylist{margin-top:8px}
+.kbig{margin:10px 0 14px;max-width:62ch}
+.steps{counter-reset:s;margin-top:18px}
+.steps>li{align-items:flex-start;gap:14px;padding:18px 0;counter-increment:s}
+.steps>li::before{content:counter(s);flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font-weight:700}
+.steps>li>div{flex:1}
+.steps p{margin:4px 0 12px;color:var(--dim);max-width:62ch}
+.steps p b{color:var(--ink)}
+.steps ul{margin:0 0 14px;padding-left:20px}
+.steps ul li{display:list-item;padding:4px 0;border:0}
+.steps code{padding:3px 8px;border-radius:4px;background:#0006;font-size:15px;user-select:all}
+#kcopy{min-height:36px;padding:0 12px;margin-left:4px}
+#kbox{flex:1 1 220px;min-height:48px;padding:0 14px}
+#kform button{min-height:48px}
 #offrow b,#offrow small{display:block}
 #down{margin-top:28px;padding:18px 16px;border-radius:6px;background:var(--seat)}
 #down .note{margin:4px 0 12px}
@@ -319,15 +337,38 @@ dialog::backdrop{background:#000b}
   <header style="margin-top:36px"><h2 id="allt"></h2><button type="button" class="quiet" id="allmix">섞어서 재생</button></header>
   <p class="dim" id="allnone">플레이리스트에 담거나 좋아요를 누른 노래가 여기에 모여요.</p>
   <ol id="all"></ol>
-  <button type="button" class="quiet" id="forget" style="margin-top:28px">최근 들은 기록 지우기</button>
+  <div class="row" style="margin-top:28px"><button type="button" class="quiet" id="kopen"></button><button type="button" class="quiet" id="forget">최근 들은 기록 지우기</button></div>
 </main>
 
 <main class="page" id="find" hidden>
   <h2 id="findt" style="margin-bottom:10px"></h2>
   <ol id="found"></ol>
   <p class="dim" id="findnone" hidden>담아 둔 노래 중에는 없어요.</p>
-  <p style="margin-top:20px"><a class="btn quiet" id="yt" target="_blank" rel="noopener"></a></p>
-  <p class="note">유튜브에서 마음에 드는 노래의 링크를 복사해 위 칸에 붙여넣으면 바로 나와요.</p>
+  <section id="ybox" aria-labelledby="yhead">
+    <h2 id="yhead">유튜브 검색 결과</h2>
+    <p id="ymsg" role="status"></p>
+    <ol id="ylist"></ol>
+    <div class="row"><button type="button" id="ygo"></button><button type="button" class="quiet" id="ymore">더 보기</button><button type="button" id="ylink">앱 안에서 바로 찾기 연결하기</button><a class="btn quiet" id="yt" target="_blank" rel="noopener"></a></div>
+  </section>
+</main>
+
+<main class="page" id="connect" hidden>
+  <h1>유튜브 검색 연결</h1>
+  <div id="kon" hidden>
+    <p class="kbig">연결돼 있어요. 맨 위 칸에 노래나 가수 이름을 적고 <b>찾기</b>를 누르면 유튜브에서 찾아 줘요.</p>
+    <p class="note">하루에 100번까지 찾을 수 있어요. <b>더 보기</b>도 한 번으로 세요.</p>
+    <button type="button" class="quiet" id="kdrop">이 기기에서 키 지우기</button>
+  </div>
+  <div id="ksteps">
+    <p class="kbig">구글에서 무료 키를 한 번 만들어 넣으면 돼요. 학교 계정은 막혀 있을 수 있으니 개인 구글 계정으로 하세요.</p>
+    <ol class="steps">
+      <li><div><b>프로젝트 만들기</b><p>아무 이름이나 적고 <b>만들기</b>를 누르세요.</p><a class="btn quiet" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">구글에서 프로젝트 만들기</a></div></li>
+      <li><div><b>유튜브 기능 켜기</b><p>맨 위에 방금 만든 프로젝트 이름이 보이는지 확인하고 <b>사용</b>을 누르세요.</p><a class="btn quiet" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3 열기</a></div></li>
+      <li><div><b>키 만들기</b><p><b>사용자 인증 정보 만들기</b>를 누르고 <b>API 키</b>를 고르세요. 그다음 두 가지를 정하세요.</p><ul><li>API 제한: <b>YouTube Data API v3</b>만 고르기</li><li>애플리케이션 제한: <b>웹사이트</b>를 고르고 <code id="khost"></code> 넣기 <button type="button" class="quiet" id="kcopy">주소 복사</button></li></ul><a class="btn quiet" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">키 만드는 곳 열기</a></div></li>
+      <li><div><b>키 붙여넣기</b><p>만든 키를 복사해서 여기에 넣으세요. 다른 사람이나 채팅에는 보여 주지 마세요.</p><form id="kform"><input id="kbox" type="text" autocomplete="off" spellcheck="false" aria-label="API 키" placeholder="API 키 붙여넣기"><button type="submit" id="ksave">연결</button></form><p id="kmsg" role="status"></p></div></li>
+    </ol>
+  </div>
+  <p class="note">키는 이 기기에만 저장돼요. 찾을 때 적은 말은 구글로 보내져요. 검색을 쓰면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">유튜브 이용약관</a>과 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">구글 개인정보처리방침</a>이 적용돼요.</p>
 </main>
 
 <main class="page" id="listpage" hidden>
@@ -445,12 +486,13 @@ const playable = t => isFile(t) || !offline();             // 유튜브 노래�
 // 'all', 'files', 'recent'는 저장된 목록이 아니라 그때그때 만드는 목록이다
 function findList(id) {
   if (CHART[id]) return { id, name: CHART[id].name, virtual: true, tracks: chartSongs(id) };
+  if (id === 'search') return hunt.tracks.length ? { id, name: `'${hunt.q}' 검색 결과`, virtual: true, tracks: hunt.tracks } : null;
   if (id === 'all') return { id, name: '모든 노래', virtual: true, tracks: allSongs() };
   if (id === 'files') return { id, name: '데이터 없이 듣기', virtual: true, tracks: allSongs().filter(isFile) };
   if (id === 'recent') return { id, name: '최근 들은 노래', virtual: true, tracks: recentSongs() };
   return lists.find(l => l.id === id);
 }
-const known = v => allSongs().find(t => t.v === v) || recent.find(t => t.v === v) || chartAll().find(t => t.v === v);
+const known = v => allSongs().find(t => t.v === v) || recent.find(t => t.v === v) || chartAll().find(t => t.v === v) || hunt.tracks.find(t => t.v === v);
 const bare = t => { const { n, at, ...x } = t; return x; };
 
 /* ---------- 링크 읽기 ---------- */
@@ -863,6 +905,107 @@ async function exportSong(t) {
   toast('기기의 다운로드 폴더에 저장했어요.');
 }
 
+/* ---------- 유튜브 검색 ---------- */
+// 유튜브 공식 검색(YouTube Data API)을 쓴다. 키는 이 기기에만 저장하고 코드에는 넣지 않는다
+const YKEY = 'only-video.key', YSAVE = 'only-video.search', YAPI = 'https://www.googleapis.com/youtube/v3/';
+let ykey = read(YKEY, ''), hunt = read(YSAVE, null), huntBusy = false, huntMsg = '', huntTurn = 0;
+// 검색 결과는 오래 두지 않는다 (유튜브 규칙은 30일까지)
+if (!Array.isArray(hunt?.tracks) || Date.now() - hunt.at > 7 * 864e5) { hunt = { q: '', tracks: [], next: '' }; try { localStorage.removeItem(YSAVE); } catch {} }
+const unhtml = s => { const x = el('textarea'); x.innerHTML = (s || '').replace(/</g, '&lt;'); return x.value; };
+const findHash = q => 'find=' + encodeURIComponent(q);
+async function ask4(path, params, key = ykey) {
+  let r, j;
+  try { r = await fetch(YAPI + path + '?' + new URLSearchParams({ ...params, key })); j = await r.json(); } catch { throw new Error(offline() ? '인터넷이 있어야 찾을 수 있어요.' : '유튜브에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+  if (r.ok) return j;
+  const why = JSON.stringify(j?.error || {});
+  throw new Error(
+    /quotaExceeded|dailyLimitExceeded/.test(why) ? '오늘 찾을 수 있는 횟수를 다 썼어요. 한국 시간으로 오후 4~5시쯤 다시 채워져요. 그동안은 링크를 붙여넣어 주세요.' :
+    /rateLimit|RATE_LIMIT|RESOURCE_EXHAUSTED/.test(why) ? '잠깐 사이에 너무 많이 찾았거나 오늘 횟수를 다 썼어요. 조금 뒤 다시 눌러 주세요.' :
+    /REFERRER_BLOCKED|referer|referrer/i.test(why) ? `키에 적은 웹사이트 주소가 이 앱과 달라요. 키 설정의 웹사이트에 ${location.host}/* 를 넣어 주세요.` :
+    /accessNotConfigured|SERVICE_DISABLED|has not been used/.test(why) ? 'YouTube Data API v3가 아직 꺼져 있어요. 2번에서 사용을 누르고, 몇 분 뒤 다시 해 주세요.' :
+    /SERVICE_BLOCKED/.test(why) ? '키의 API 제한에 YouTube Data API v3가 빠져 있어요. 키 설정에서 골라 주세요.' :
+    /API_KEY_INVALID|keyInvalid|API key not valid|keyExpired|API key expired/.test(why) ? '키가 맞지 않아요. 처음부터 끝까지 다시 복사해 주세요.' :
+    `유튜브가 검색을 받아 주지 않았어요. (${r.status})`);
+}
+async function searchTube(q, more) {
+  if (!q || !ykey || (more && huntBusy)) return;
+  if (!more && hunt.q === q && hunt.tracks.length) return drawHunt(q);
+  const mine = ++huntTurn;
+  if (!more) hunt = { q, tracks: [], next: '' };
+  huntBusy = true;
+  huntMsg = '유튜브에서 찾는 중…';
+  drawHunt(q);
+  try {
+    const j = await ask4('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: 25, regionCode: 'KR', relevanceLanguage: 'ko', q, ...(more ? { pageToken: hunt.next } : {}) });
+    if (mine !== huntTurn) return;
+    for (const x of j.items || []) {
+      const v = x.id?.videoId;
+      if (v && !hunt.tracks.some(t => t.v === v)) hunt.tracks.push({ v, title: unhtml(x.snippet?.title), by: unhtml(x.snippet?.channelTitle), short: false });
+    }
+    hunt.next = j.nextPageToken || '';
+    hunt.at = Date.now();
+    huntMsg = hunt.tracks.length ? '' : '유튜브에서 찾은 영상이 없어요. 다른 말로 찾아 보세요.';
+    write(YSAVE, hunt);
+  } catch (e) { if (mine !== huntTurn) return; huntMsg = e.message; }
+  huntBusy = false;
+  if (page === 'find') drawHunt($('link').value.trim());
+  if (playing?.id === 'search') { playing.tracks = hunt.tracks; drawQueue(); paintBar(); }
+}
+function drawHunt(q) {
+  const mine = hunt.q === q && !!q;
+  $('ygo').hidden = !ykey || (mine && (huntBusy || hunt.tracks.length > 0));
+  $('ygo').textContent = mine && huntMsg ? '다시 찾기' : `유튜브에서 '${q}' 찾기`;
+  $('ylink').hidden = !!ykey;
+  $('yhead').textContent = mine && hunt.tracks.length ? '유튜브 검색 결과' : '유튜브에서 찾기';
+  $('ymsg').textContent = mine ? huntMsg : '';
+  $('ylist').hidden = !mine;
+  $('ymore').hidden = !mine || !hunt.next || !hunt.tracks.length;
+  $('ymore').disabled = huntBusy;
+  $('ylist').replaceChildren(...(mine ? hunt.tracks : []).map(t => songRow(t, () => go('play=search&v=' + t.v), () => songMenu(t))));
+}
+$('ygo').addEventListener('click', () => go(findHash($('link').value.trim())));
+$('ylink').addEventListener('click', () => go('connect'));
+$('ymore').addEventListener('click', () => searchTube(hunt.q, true));
+// 연결 화면
+function drawConnect() {
+  $('khost').textContent = location.host + '/*';
+  $('kon').hidden = !ykey;
+  $('ksteps').hidden = !!ykey;
+}
+function paintKey() {
+  $('link').placeholder = ykey ? '유튜브에서 노래 찾기 · 링크 붙여넣기' : '유튜브 링크 붙여넣기 · 내 노래 찾기';
+  $('kopen').textContent = ykey ? '유튜브 검색 연결 관리' : '유튜브 검색 연결하기';
+}
+$('kform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const key = $('kbox').value.trim();
+  if (!/^\S{20,}$/.test(key)) { $('kmsg').textContent = '키를 빠짐없이 복사해서 붙여넣어 주세요.'; return $('kbox').focus(); }
+  $('ksave').disabled = true;
+  $('kmsg').textContent = '키를 확인하는 중…';
+  try {
+    await ask4('videos', { part: 'id', id: 'bSAO2QHF09o' }, key);
+    ykey = key;
+    $('kbox').value = '';
+    $('kmsg').textContent = '';
+    toast(write(YKEY, key) ? '연결했어요. 맨 위 칸에 노래 이름을 적어 보세요.' : '연결했지만 이 브라우저에 저장하지 못했어요.');
+    paintKey();
+    drawConnect();
+    scrollTo(0, 0);
+  } catch (err) { $('kmsg').textContent = err.message; }
+  $('ksave').disabled = false;
+});
+$('kdrop').addEventListener('click', () => {
+  ykey = '';
+  hunt = { q: '', tracks: [], next: '' };
+  try { localStorage.removeItem(YKEY); localStorage.removeItem(YSAVE); } catch {}
+  paintKey();
+  drawConnect();
+  toast('이 기기에서 키를 지웠어요.');
+});
+$('kcopy').addEventListener('click', () => navigator.clipboard?.writeText($('khost').textContent).then(() => toast('복사했어요.'), () => toast('복사하지 못했어요. 직접 적어 주세요.')));
+$('kopen').addEventListener('click', () => go('connect'));
+paintKey();
+
 /* ---------- 알림과 메뉴 ---------- */
 let toastTimer, undoFn;
 function toast(text, undo) {
@@ -1019,7 +1162,10 @@ function drawFind(q) {
   const k = plain(q), hit = [...new Map([...allSongs(), ...recentSongs()].map(t => [t.v, t])).values()].filter(t => plain(t.title + t.by).includes(k));
   $('findt').textContent = `내 노래에서 '${q}'`;
   $('findnone').hidden = hit.length > 0;
-  $('yt').textContent = `유튜브에서 '${q}' 찾기`;
+  $('findt').hidden = $('found').hidden = !!ykey && !hit.length;
+  if (ykey) $('findnone').hidden = true;
+  $('yt').textContent = '유튜브 사이트에서 보기';
+  drawHunt(q);
   $('yt').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
   $('found').replaceChildren(...hit.slice(0, 100).map(t => songRow(t, () => { const own = kept(t.v); go(`play=${own ? 'all' : 'recent'}&v=${t.v}`); }, () => songMenu(t))));
 }
@@ -1076,6 +1222,7 @@ function redraw() {
   drawOffline();
   if (page === 'home') drawHome();
   if (page === 'library') drawLibrary();
+  if (page === 'connect') drawConnect();
   if (page === 'hot') drawHot();
   if (page === 'listpage' && openList) drawList();
   if (page === 'find') drawFind($('link').value.trim());
@@ -1516,7 +1663,7 @@ const go = h => { if (location.hash.replace(/^#/, '') === h) route(); else locat
 function show(id) {
   if (id !== 'watch' && !$('panel').hidden && playing) { page = id; stop(); }
   page = id;
-  for (const x of ['home', 'hot', 'library', 'find', 'listpage']) $(x).hidden = x !== id;
+  for (const x of ['home', 'hot', 'library', 'find', 'connect', 'listpage']) $(x).hidden = x !== id;
   $('top').hidden = id === 'listpage' || id === 'watch';
   paintBar();
   redraw();
@@ -1556,7 +1703,17 @@ function route() {
   const l = lists.find(l => l.id === p.get('list'));
   const hot = p.has('hot');
   if (hot) { tab = CHART[p.get('hot')] ? p.get('hot') : 'hot'; chartError = ''; }
-  lastPage = l ? 'list=' + l.id : hot || h === 'library' ? h : id && CHART[id] ? (id === 'hot' ? 'hot' : 'hot=' + id) : '';
+  lastPage = l ? 'list=' + l.id : hot || h === 'library' ? h : id && CHART[id] ? (id === 'hot' ? 'hot' : 'hot=' + id) : id === 'search' && hunt.q ? findHash(hunt.q) : '';
+  if (p.get('find')) {
+    $('link').value = p.get('find');
+    $('msg').textContent = '';
+    lastPage = h;
+    paintGo();
+    show('find');
+    scrollTo(0, 0);
+    return searchTube(p.get('find'));
+  }
+  if (h === 'connect') { lastPage = h; $('link').value = ''; paintGo(); show('connect'); return scrollTo(0, 0); }
   if (id && CHART[id]) return go(lastPage);           // 순위를 아직 못 받았으면 순위 화면부터 연다
   if (l) {
     if (openList !== l) { editing = false; $('addmsg').textContent = ''; $('name').blur(); }
@@ -1564,6 +1721,7 @@ function route() {
     askAll(l.tracks);
   } else {
     $('link').value = '';
+    paintGo();
     $('msg').textContent = '';
   }
   show(l ? 'listpage' : hot ? 'hot' : h === 'library' ? 'library' : 'home');
@@ -1584,9 +1742,12 @@ $('form').addEventListener('submit', e => {
   if (!text) { $('msg').textContent = '유튜브 링크를 붙여넣거나 노래 이름을 적어 주세요.'; $('link').focus(); return; }
   if (isFileUrl(text)) { $('durl').value = text; $('link').value = ''; go('library'); setTimeout(() => $('down').scrollIntoView({ block: 'center' }), 80); return getFile(text); }
   if (/^https?:/i.test(text)) { $('msg').textContent = '유튜브 영상 링크가 아니에요. 영상 주소를 다시 복사해 주세요.'; return; }
+  if (ykey) { $('link').blur(); return go(findHash(text)); }
   $('found').querySelector('.song')?.click();
 });
+const paintGo = () => { const q = $('link').value.trim(); $('form').querySelector('button').textContent = ykey && q && !/^https?:|youtu\.?be/i.test(q) ? '찾기' : '재생'; };
 $('link').addEventListener('input', () => {
+  paintGo();
   const q = $('link').value.trim(), url = /^https?:|youtu\.?be/i.test(q);
   $('msg').textContent = '';
   if (q && !url) { if (page !== 'find') show('find'); else drawFind(q); }
