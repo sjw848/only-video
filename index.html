@@ -69,6 +69,13 @@ body.small .page{padding-bottom:calc(270px + var(--bar) + var(--safe))}
 #msg:empty,.status:empty{display:none}
 .note{margin-top:10px;font-size:14px;color:var(--dim)}
 
+/* 인터넷이 없을 때 */
+#offline{margin:14px 32px 0 calc(var(--side) + 32px);max-width:1080px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 16px;border-radius:6px;background:#fbeef1;color:#23090f}
+#offline p{flex:1 1 220px;font-weight:600}
+#offrow{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px;padding:14px 16px;border-radius:6px;background:var(--seat)}
+#offrow b,#offrow small{display:block}
+li.off .song,.card.off{opacity:.45}
+
 /* 첫 화면 */
 #home{display:grid;gap:38px;align-content:start}
 #home section>header,#library header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -196,6 +203,7 @@ dialog::backdrop{background:#000b}
   #nav a[aria-current]{background:none;color:#ff9db2}
   body.watching #nav{display:none}
   #top{padding:14px 16px 4px}
+  #offline{margin:12px 16px 0}
   .page{padding:18px 16px calc(32px + var(--bar) + var(--tabs) + var(--safe))}
   body.small:not(.sound) .page{padding-bottom:calc(240px + var(--bar) + var(--tabs) + var(--safe))}
   .lane{margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px;scrollbar-width:none}
@@ -251,6 +259,8 @@ dialog::backdrop{background:#000b}
   <p class="note" id="local" hidden>지금은 미리보기나 파일로 열려 있어서 유튜브 영상이 나오지 않을 수 있어요. 웹 주소에 올려서 열어 주세요.</p>
 </header>
 
+<div id="offline" role="status" hidden><p id="offtext"></p><button type="button" class="offplay">데이터 없이 듣기</button></div>
+
 <main class="page" id="home">
   <section id="welcome">
     <h1>듣고 싶은 것만 모아 두세요</h1>
@@ -281,6 +291,7 @@ dialog::backdrop{background:#000b}
 <main class="page" id="library" hidden>
   <header><h1>보관함</h1><div class="row"><button type="button" class="quiet mklist">새로 만들기</button><button type="button" class="quiet pickfile">내 파일 넣기</button></div></header>
   <div class="cards" id="libcards"></div>
+  <div id="offrow" hidden><div><b>데이터 없이 듣기</b><small id="offcount"></small></div><button type="button" class="offplay">재생</button></div>
   <header style="margin-top:36px"><h2 id="allt"></h2><button type="button" class="quiet" id="allmix">섞어서 재생</button></header>
   <p class="dim" id="allnone">플레이리스트에 담거나 좋아요를 누른 노래가 여기에 모여요.</p>
   <ol id="all"></ol>
@@ -398,10 +409,14 @@ const LIKES = 'likes';
 const allSongs = () => [...new Map(lists.flatMap(l => l.tracks).map(t => [t.v, t])).values()];
 const kept = v => lists.some(l => l.tracks.some(t => t.v === v));
 const recentSongs = () => recent.filter(t => !t.file || kept(t.v));
-// 'all'과 'recent'는 저장된 목록이 아니라 그때그때 만드는 목록이다
+const isFile = t => !!t.file;
+const offline = () => navigator.onLine === false;
+const playable = t => isFile(t) || !offline();             // 유튜브 노래는 인터넷이 있어야 나온다
+// 'all', 'files', 'recent'는 저장된 목록이 아니라 그때그때 만드는 목록이다
 function findList(id) {
   if (CHART[id]) return { id, name: CHART[id].name, virtual: true, tracks: chartSongs(id) };
   if (id === 'all') return { id, name: '모든 노래', virtual: true, tracks: allSongs() };
+  if (id === 'files') return { id, name: '데이터 없이 듣기', virtual: true, tracks: allSongs().filter(isFile) };
   if (id === 'recent') return { id, name: '최근 들은 노래', virtual: true, tracks: recentSongs() };
   return lists.find(l => l.id === id);
 }
@@ -451,7 +466,7 @@ function setTitle(v, title, by) {
 }
 const wants = t => !t.file && (!t.title || t.by === undefined);
 async function askTitle(v) {
-  if (asking.has(v) || v.startsWith('file-')) return;
+  if (asking.has(v) || v.startsWith('file-') || offline()) return;
   asking.add(v);
   while (busy >= 4) await new Promise(ok => waiting.push(ok));   // 한꺼번에 너무 많이 묻지 않는다
   busy++;
@@ -550,7 +565,7 @@ function chartSongs(id) {
   return charts.daily.tracks.filter(t => !week.has(t.v));
 }
 // 플레이어에 재생목록을 걸기만 하고 틀지는 않은 채 곡 번호를 받는다. 듣던 노래는 그대로 나온다
-async function fetchCharts(ids) {
+async function fetchChart(id) {
   const YT = await loadApi(), box = document.createElement('div');
   $('loader').replaceChildren(box);
   let player;
@@ -561,30 +576,28 @@ async function fetchCharts(ids) {
       if (onWeb) vars.origin = location.origin;
       player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); ok(); } } });
     });
-    let last = '';
-    for (const id of ids) {
-      player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
-      let got = null;
-      for (let i = 0; i < 90; i++) {
-        await new Promise(ok => setTimeout(ok, 100));
-        const a = player.getPlaylist?.();
-        if (a?.length && a.join() !== last) { got = a; break; }
-      }
-      if (!got) throw new Error(id);
-      last = got.join();
-      charts[id] = { at: Date.now(), tracks: [...new Set(got)].map(asTrack) };
-      askAll(charts[id].tracks);
+    player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
+    let got = null;
+    for (let i = 0; i < 100 && !got?.length; i++) {
+      await new Promise(ok => setTimeout(ok, 100));
+      got = player.getPlaylist?.();
     }
+    if (!got?.length) throw new Error(id);
+    charts[id] = { at: Date.now(), tracks: [...new Set(got)].map(asTrack) };
+    askAll(charts[id].tracks);
     keepCharts();
   } finally {
     try { player?.destroy(); } catch {}
     $('loader').replaceChildren();
   }
 }
+// 한 플레이어에 목록을 두 번 걸면 두 번째가 안 바뀌어서, 순위마다 플레이어를 새로 만든다
+async function fetchCharts(ids) { for (const id of ids) await fetchChart(id); }
 function wantChart(id, force) {
   const ids = need(id).filter(k => force || !charts[k] || Date.now() - charts[k].at > FRESH);
   if (loading) return loading.then(() => { if (!force) wantChart(tab); });
   if (!ids.length) return;
+  if (offline()) { chartError = chartSongs(id).length ? '' : '인터넷이 없어서 순위를 가져올 수 없어요.'; if (force) toast('인터넷이 연결되면 새로 가져올 수 있어요.'); return drawHot(); }
   chartError = '';
   loading = fetchCharts(ids).catch(() => {
     chartError = onWeb ? '순위를 가져오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.' : '미리보기나 파일로 열면 순위를 가져올 수 없어요. 웹 주소에 올려서 열어 주세요.';
@@ -825,7 +838,7 @@ function meta(t) {
   return m;
 }
 function songRow(t, play, more) {
-  const li = el('li', bad.has(t.v) ? 'bad' : ''), b = btn('song', null, play);
+  const li = el('li', (bad.has(t.v) ? 'bad ' : '') + (playable(t) ? '' : 'off')), b = btn('song', null, () => playable(t) ? play() : toast('인터넷이 있어야 나오는 유튜브 노래예요.'));
   li.dataset.v = t.v;
   b.append(thumb(t), meta(t));
   li.append(b);
@@ -848,7 +861,6 @@ const listCard = l => card(listThumb(l), l.name, l.tracks.length ? l.tracks.leng
 
 /* ---------- 화면 그리기 ---------- */
 let page = 'home', openList = null, editing = false;
-const isFile = t => !!t.file;
 function drawNav() {
   document.querySelectorAll('#nav a[data-p]').forEach(a => { a.dataset.p === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('navlists').hidden = !lists.length;
@@ -935,8 +947,17 @@ function drawQueue() {
     return li;
   }));
 }
+function drawOffline() {
+  const n = allSongs().filter(isFile).length;
+  $('offline').hidden = !offline() || page === 'watch';
+  $('offtext').textContent = n ? `지금은 인터넷이 없어요. 내 파일 ${n}곡은 데이터 없이 들을 수 있어요.` : '지금은 인터넷이 없어요. 내 mp3나 영상 파일을 넣어 두면 인터넷이 없어도 나와요.';
+  $('offline').querySelector('button').hidden = !n;
+  $('offrow').hidden = !n;
+  $('offcount').textContent = `내 파일 ${n}곡 · 인터넷이 없어도 나와요`;
+}
 function redraw() {
   drawNav();
+  drawOffline();
   if (page === 'home') drawHome();
   if (page === 'library') drawLibrary();
   if (page === 'hot') drawHot();
@@ -1103,6 +1124,7 @@ const errors = {
   2: ['링크가 잘못됐어요', '링크를 다시 복사해서 붙여넣어 주세요.'],
   100: ['볼 수 없는 영상이에요', '삭제됐거나 비공개로 바뀐 영상이에요.'],
   101: ['유튜브에서만 볼 수 있어요', '유튜브가 이 앱에서는 재생하지 못하게 막은 영상이에요.'],
+  offline: ['지금은 인터넷이 없어요', '유튜브 노래는 인터넷이 있어야 나와요. 보관함의 데이터 없이 듣기로 내 파일을 들을 수 있어요.'],
   file: ['재생할 수 없는 파일이에요', '파일이 손상됐거나 이 기기에서 지원하지 않는 형식이에요.'],
   153: ['여기서는 재생할 수 없어요', '유튜브가 이 앱의 주소를 확인하지 못했어요. 앱을 웹 주소에 올려서 열어 주세요.']
 };
@@ -1148,6 +1170,7 @@ function onError(code) {
 async function play(v) {
   current = v;
   if (v.file) return playFile(v);
+  if (offline()) return panel(...errors.offline, { again: '다시 시도' });
   view('screen');
   hush();
   $('watch').style.setProperty('--ratio', v.short ? 0.5625 : 1.7778);
@@ -1286,15 +1309,19 @@ function playTrack(t, { start = 0, via = false } = {}) {
   $('qtracks').querySelector('.now')?.scrollIntoView({ block: 'nearest' });
 }
 function step(d, auto) {
-  if (d > 0 && upNext.length) return playTrack(upNext.shift(), { via: true });
-  let q = order(), i = q.indexOf(anchor) + (d < 0 && current.via ? 0 : d);
+  while (d > 0 && upNext.length) { const t = upNext.shift(); if (playable(t)) return playTrack(t, { via: true }); }
+  // 인터넷이 없으면 유튜브 노래는 건너뛰고 내 파일만 이어서 튼다
+  const can = v => v === anchor || playable(playing.tracks.find(t => t.v === v));
+  let q = order().filter(can), i = q.indexOf(anchor) + (d < 0 && current.via ? 0 : d);
   if (!q.length) return stop();
+  if (offline() && !playing.tracks.some(isFile)) return panel(...errors.offline, { again: '다시 시도' });
   if (i >= q.length) {
     if (auto && (opt.repeat === 'off' || playing.one)) return panel('플레이리스트가 끝났어요', '', { again: '처음부터 듣기' });
-    if (opt.shuffle) { q = mixed = shuffled(); if (q.length > 1 && q[0] === current.id) q.push(q.shift()); }
+    if (opt.shuffle) { mixed = shuffled(); q = mixed.filter(can); if (q.length > 1 && q[0] === current.id) q.push(q.shift()); }
     i = 0;
   }
-  const v = q[i < 0 ? q.length - 1 : i];
+  let v = q[i < 0 ? q.length - 1 : i];
+  if (!playable(playing.tracks.find(t => t.v === v))) v = q.find(x => playable(playing.tracks.find(t => t.v === x)));
   playTrack(playing.tracks.find(t => t.v === v));
 }
 
@@ -1336,7 +1363,8 @@ function route() {
     if (mix) return startMix(mix, v);
     playing = one ? { id: '', one: true, name: '유튜브 영상', tracks: [{ ...asTrack(v), short: p.get('s') === '1' }] } : list;
     askAll(playing.tracks);
-    const first = playing.tracks.some(t => t.v === v) ? v : opt.shuffle ? shuffled()[0] : playing.tracks[0].v;
+    const ready = playing.tracks.filter(playable), pool = ready.length ? ready : playing.tracks;
+    const first = playing.tracks.some(t => t.v === v) ? v : pool[opt.shuffle ? Math.random() * pool.length | 0 : 0].v;
     mixed = shuffled(first);
     return playTrack(playing.tracks.find(t => t.v === first), { start: first === v ? t : 0 });
   }
@@ -1400,6 +1428,7 @@ $('hotsave').addEventListener('click', () => {
   redraw();
   toast(`${l.tracks.length}곡을 '${l.name}'으로 저장했어요.`);
 });
+document.querySelectorAll('.offplay').forEach(b => b.addEventListener('click', () => startAll('files', false)));
 $('allmix').addEventListener('click', () => startAll('all', true));
 $('forget').addEventListener('click', () => {
   const old = recent, last = opt.last;
@@ -1599,6 +1628,7 @@ addEventListener('storage', e => {
   if (openList) openList = lists.find(l => l.id === openList.id) || null;
   if (page === 'listpage' && !openList) go('library'); else redraw();
 });
+for (const k of ['online', 'offline']) addEventListener(k, () => { redraw(); drawQueue(); if (k === 'online' && page === 'hot') wantChart(tab); });
 addEventListener('hashchange', route);
 matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintBar);
 $('local').hidden = onWeb;
