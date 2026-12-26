@@ -169,15 +169,12 @@ body.small #watch .screen{--ratio:1.7778!important}
 body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 #lyric h2{margin-bottom:2px}
 #wname{margin-bottom:16px;color:var(--dim)}
-#wnone{margin-bottom:14px}
 #wtext{margin-bottom:22px;font-size:18px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
-#wtext:empty{display:none}
 #wtext.timed{padding-bottom:30%}
 #wtext button{display:block;width:100%;min-height:44px;padding:7px 0;background:none;color:var(--dim);font-size:19px;font-weight:400;line-height:1.45;text-align:start;white-space:normal}
 #wtext button:hover{color:#ffd3dc}
 #wtext button[aria-current]{color:var(--ink);font-weight:700}
-#wbox{display:block;width:100%;height:min(46dvh,420px);min-height:150px;padding:12px 14px;font-size:16px;line-height:1.6;resize:vertical}
-#wform .status{margin:10px 0 14px}
+
 
 /* 재생 막대 */
 #bar{position:fixed;z-index:5;inset:auto 0 0;height:calc(var(--bar) + var(--safe));padding:4px 16px var(--safe);display:grid;grid-template:28px 1fr/minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"seek seek seek" "info trans side";align-items:center;column-gap:16px;background:#2a0913;box-shadow:0 -1px 0 var(--seat)}
@@ -247,8 +244,6 @@ dialog::backdrop{background:#000b}
   #watch.open{grid-template:min(56.25vw,42dvh) minmax(0,1fr)/minmax(0,1fr)}
   #watch.open #art{width:min(88cqh,60cqw)}
   #queue,#lyric{width:auto}
-  #wbox{height:22dvh;min-height:110px}
-  #wform .status{margin:8px 0 10px;font-size:13px}
 }
 @media (max-width:480px){#form button{flex:1}}
 </style>
@@ -368,16 +363,7 @@ dialog::backdrop{background:#000b}
   <aside id="lyric" aria-label="가사" hidden>
     <h2>가사</h2>
     <p id="wname"></p>
-    <div id="wview">
-      <p id="wnone">아직 가사가 없어요. 가사를 복사해서 넣어 두면 다음부터 여기에 나와요.</p>
-      <div id="wtext"></div>
-      <div class="row"><button type="button" id="wedit"></button><a class="btn quiet" id="wfind" target="_blank" rel="noopener">가사 검색</a></div>
-    </div>
-    <form id="wform" hidden>
-      <textarea id="wbox" spellcheck="false" autocomplete="off" aria-label="가사" placeholder="여기에 가사를 붙여 넣으세요"></textarea>
-      <p class="status">[01:23.45]처럼 시간이 붙은 가사를 넣으면 노래에 맞춰 움직여요.</p>
-      <div class="row"><button type="submit">저장</button><button type="button" class="quiet" id="wcancel">취소</button></div>
-    </form>
+    <div id="wtext"></div>
   </aside>
 </main>
 
@@ -1032,11 +1018,12 @@ function paintBar() {
   $('next').disabled = !t || (playing.tracks.length < 2 && !upNext.length);
   $('prev').disabled = !t || playing.tracks.length < 2;
   const tall = matchMedia('(orientation:portrait) and (max-width:900px)').matches;
-  const word = page === 'watch' && !!t && !!opt.words, open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
+  lookInside(t);
+  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && words && !!opt.words, open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
   $('queue').hidden = !open;
   $('lyric').hidden = !word;
   $('watch').classList.toggle('open', open || word);
-  $('lbtn').disabled = !t;
+  $('lbtn').hidden = !words;
   $('lbtn').className = 'icon ' + (word ? 'on' : '');
   $('lbtn').setAttribute('aria-expanded', word);
   drawWords(t);
@@ -1080,9 +1067,9 @@ setInterval(() => {
 }, 500);
 
 /* ---------- 가사 ---------- */
-// 가사는 직접 붙여 넣은 것과 mp3 파일 안에 든 것만 보여 준다. 이 기기에만 저장된다
+// 가사가 있는 노래(mp3 파일 안에 든 것, 전에 저장해 둔 것)에서만 가사 버튼이 나온다
 const WKEY = 'only-video.words';
-let words = read(WKEY, {}), draft = null, wkey = '', wtimes = [], wnow = -1, wfree = 0;
+let words = read(WKEY, {}), wkey = '', wtimes = [], wnow = -1, wfree = 0;
 const inside = new Map();                                  // 파일 안에 들어 있던 가사
 const wordsOf = v => Object.hasOwn(words, v) ? words[v] : inside.get(v) || '';
 if (Array.isArray(read(KEY, null))) {                      // 지운 파일의 가사는 같이 비운다
@@ -1098,13 +1085,14 @@ function timed(text) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
-function drawWords(t = track()) {
-  if ($('lyric').hidden || !t) return;
-  if (draft) { $('wname').textContent = label(draft.t); return; }
-  if (t.file && !t.video && !Object.hasOwn(words, t.v) && !inside.has(t.v)) {
+function lookInside(t) {
+  if (t?.file && !t.video && !Object.hasOwn(words, t.v) && !inside.has(t.v)) {
     inside.set(t.v, '');
-    songs('readonly', s => s.get(t.v)).then(r => r && readTags(r.blob)).then(x => { if (x?.lyric) { inside.set(t.v, x.lyric.replace(/\r\n?/g, '\n')); drawWords(); } }).catch(() => {});
+    songs('readonly', s => s.get(t.v)).then(r => r && readTags(r.blob)).then(x => { if (x?.lyric) { inside.set(t.v, x.lyric.replace(/\r\n?/g, '\n')); paintBar(); } }).catch(() => {});
   }
+}
+function drawWords(t) {
+  if ($('lyric').hidden || !t) return;
   const text = wordsOf(t.v), key = t.v + '|' + label(t) + '|' + text;
   if (key === wkey) return;
   wkey = key;
@@ -1113,13 +1101,6 @@ function drawWords(t = track()) {
   wnow = -1;
   wfree = 0;
   $('wname').textContent = label(t);
-  $('wform').hidden = true;
-  $('wview').hidden = false;
-  $('wnone').hidden = !!text;
-  $('wedit').textContent = text ? '가사 고치기' : '가사 넣기';
-  $('wedit').className = text ? 'quiet' : '';
-  $('wfind').hidden = !!text;
-  $('wfind').href = 'https://www.google.com/search?q=' + encodeURIComponent(label(t) + ' 가사');
   $('wtext').className = lines.length ? 'timed' : '';
   if (lines.length) $('wtext').replaceChildren(...lines.map(l => btn('', l.body || '♪', () => { wfree = 0; seekTo(l.at); paintWords(l.at); })));
   else $('wtext').textContent = text;
@@ -1127,7 +1108,7 @@ function drawWords(t = track()) {
   paintWords();
 }
 function paintWords(at = pos()) {
-  if ($('lyric').hidden || draft || !wtimes.length) return;
+  if ($('lyric').hidden || !wtimes.length) return;
   let i = -1;
   while (i + 1 < wtimes.length && wtimes[i + 1] <= at + .15) i++;
   if (i === wnow) return;
@@ -1142,27 +1123,6 @@ function paintWords(at = pos()) {
 }
 setInterval(() => { if (running) paintWords(); }, 200);
 for (const k of ['wheel', 'touchmove']) $('lyric').addEventListener(k, () => { wfree = Date.now() + 4000; }, { passive: true });
-$('wedit').addEventListener('click', () => {
-  const t = track();
-  if (!t) return;
-  draft = { t: bare(t) };                                  // 쓰는 동안 다음 곡으로 넘어가도 이 노래에 저장된다
-  $('wbox').value = wordsOf(t.v);
-  $('wview').hidden = true;
-  $('wform').hidden = false;
-  $('lyric').scrollTop = 0;
-  $('wbox').focus();
-});
-const endDraft = () => { draft = null; wkey = ''; drawWords(); };
-$('wcancel').addEventListener('click', endDraft);
-$('wform').addEventListener('submit', e => {
-  e.preventDefault();
-  const v = draft.t.v, text = $('wbox').value.replace(/\r\n?/g, '\n').replace(/^\s*\n|\s+$/g, '');
-  words = read(WKEY, words);
-  if (text || inside.get(v)) words[v] = text; else delete words[v];
-  if (!write(WKEY, words)) return toast('이 브라우저에 가사를 저장하지 못했어요.');
-  toast(text ? '가사를 저장했어요.' : '가사를 지웠어요.');
-  endDraft();
-});
 $('lbtn').addEventListener('click', () => {
   opt.words = $('lyric').hidden;
   saveOpt();
