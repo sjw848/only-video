@@ -94,14 +94,29 @@ li{display:flex;align-items:center;gap:4px;padding:8px 0;border-top:1px solid va
 .panel h2{margin-bottom:16px;font-size:24px}
 .panel p{margin:-10px 0 20px;color:var(--dim)}
 .row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#disc{display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;padding:16px}
+#art{display:grid;place-items:center;flex:none;width:min(52cqh,70cqw,400px);aspect-ratio:1;border-radius:6px;background:var(--seat) center/cover;color:var(--dim)}
+#art svg{width:34%;height:34%;stroke-width:1.2}
+#disc .now{width:min(100%,520px);text-align:center}
+#dtitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-bottom:14px}
+audio{display:block;width:100%;height:48px}
+@container (max-height:340px){
+  #disc{flex-direction:row;justify-content:center;gap:16px}
+  #art{width:min(66cqh,30cqw)}
+  #disc .now{flex:1;text-align:start}
+  #dtitle{font-size:17px;margin-bottom:10px}
+}
 #queue{width:340px;overflow-y:auto;padding:16px;background:var(--hall)}
 #queue h2{margin-bottom:12px}
 #savemix{width:100%;margin-bottom:12px}
+.pickmp3{margin-top:8px}
+#queue .pickmp3{width:100%}
+#drop{position:fixed;inset:12px;z-index:6;display:grid;place-items:center;border:3px dashed #fff;border-radius:8px;background:#17070ce0;font-size:24px;font-weight:700;pointer-events:none}
 .status button{margin-top:4px}
 #queue textarea{flex-basis:160px}
 #queue .song .thumb{width:80px}
-#queue .now{background:var(--seat);margin-inline:-8px;padding-inline:8px;border-radius:6px}
-#queue .now .name{font-weight:700}
+#queue li.now{background:var(--seat);margin-inline:-8px;padding-inline:8px;border-radius:6px}
+#queue li.now .name{font-weight:700}
 .bar{grid-column:1/-1;height:calc(var(--bar) + env(safe-area-inset-bottom));padding:6px 12px env(safe-area-inset-bottom);display:flex;align-items:flex-start;justify-content:center;gap:8px;background:var(--hall)}
 #deck{display:flex;gap:4px}
 @media (orientation:portrait) and (max-width:900px){
@@ -131,8 +146,8 @@ dialog::backdrop{background:#000b}
     <p class="note" id="local" hidden>지금은 미리보기나 파일로 열려 있어서 영상이 나오지 않을 수 있어요. 웹 주소에 올려서 열어 주세요.</p>
   </div>
   <section class="shelf" aria-labelledby="shelft">
-    <header><h2 id="shelft">내 플레이리스트</h2><button type="button" class="quiet" id="make">새로 만들기</button></header>
-    <p class="empty" id="none">노래 링크를 담아 두면 한 곡이 끝날 때마다 다음 곡이 이어서 나와요.</p>
+    <header><h2 id="shelft">내 플레이리스트</h2><div class="row"><button type="button" class="quiet" id="make">새로 만들기</button><button type="button" id="makemp3">mp3 넣기</button></div></header>
+    <p class="empty" id="none">mp3 파일이나 노래 링크를 담아 두면 한 곡이 끝날 때마다 다음 곡이 이어서 나와요. mp3는 광고 없이 나와요.</p>
     <div class="cards" id="cards"></div>
   </section>
 </main>
@@ -149,6 +164,7 @@ dialog::backdrop{background:#000b}
     <textarea id="songs" rows="1" autocomplete="off" spellcheck="false" aria-label="담을 노래 링크" placeholder="노래 링크 붙여넣기 (여러 개도 한 번에)"></textarea>
     <button type="submit">담기</button>
   </form>
+  <button type="button" class="quiet pickmp3">내 기기에서 mp3 고르기</button>
   <p class="status" id="addmsg" role="status"></p>
   <ol id="tracks"></ol>
 </main>
@@ -156,6 +172,10 @@ dialog::backdrop{background:#000b}
 <main id="watch" hidden>
   <div class="stage">
     <div class="screen" id="screen"></div>
+    <div id="disc" hidden>
+      <div id="art"></div>
+      <div class="now"><h2 id="dtitle"></h2><audio id="audio" controls preload="auto"></audio></div>
+    </div>
     <div class="panel" id="panel" hidden>
       <h2 id="ptitle"></h2>
       <p id="ptext"></p>
@@ -172,6 +192,7 @@ dialog::backdrop{background:#000b}
       <textarea id="qsongs" rows="1" autocomplete="off" spellcheck="false" aria-label="담을 노래 링크" placeholder="노래 링크 붙여넣기"></textarea>
       <button type="submit">담기</button>
     </form>
+    <button type="button" class="quiet pickmp3" id="qmp3">내 기기에서 mp3 고르기</button>
     <p class="status" id="qmsg" role="status"></p>
     <ol id="qtracks"></ol>
   </aside>
@@ -189,6 +210,9 @@ dialog::backdrop{background:#000b}
 </main>
 
 <div id="toast" role="status" hidden><span id="ttext"></span><button type="button" id="undo">되돌리기</button></div>
+
+<input type="file" id="files" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden>
+<div id="drop" hidden>여기에 놓으면 담겨요</div>
 
 <dialog id="pick" aria-labelledby="pickt">
   <h2 id="pickt">어디에 담을까요?</h2>
@@ -248,7 +272,7 @@ function setTitle(v, title) {
   paintTitle(v);
 }
 async function askTitle(v) {
-  if (asking.has(v)) return;
+  if (asking.has(v) || v.startsWith('file-')) return;
   asking.add(v);
   while (busy >= 4) await new Promise(ok => waiting.push(ok));   // 한꺼번에 너무 많이 묻지 않는다
   busy++;
@@ -316,6 +340,110 @@ function addForm(form, box, msg, getList, after) {
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } });
 }
 
+/* ---------- mp3 파일 ---------- */
+// 파일은 어디에도 올리지 않고 이 브라우저 안의 저장소(IndexedDB)에만 넣는다
+let dbp;
+const openDb = () => dbp ||= new Promise((ok, no) => {
+  const q = indexedDB.open('only-video', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('songs');
+  q.onsuccess = () => ok(q.result);
+  q.onerror = () => no(q.error);
+}).catch(e => { dbp = null; throw e; });
+const songs = async (mode, fn) => {
+  const d = await openDb();
+  return new Promise((ok, no) => {
+    const tx = d.transaction('songs', mode), q = fn(tx.objectStore('songs'));
+    tx.oncomplete = () => ok(q?.result);
+    tx.onerror = tx.onabort = () => no(tx.error);
+  });
+};
+const covers = new Map(), urls = new Map();
+const coverUrl = v => {
+  if (!covers.has(v)) covers.set(v, songs('readonly', s => s.get(v)).then(x => x?.cover ? URL.createObjectURL(x.cover) : '').catch(() => ''));
+  return covers.get(v);
+};
+// 다음 곡을 미리 꺼내 두어야 휴대폰 화면이 꺼져 있어도 끊기지 않고 넘어간다
+function songUrl(v) {
+  if (!urls.has(v)) {
+    const x = { url: '' };
+    x.ready = songs('readonly', s => s.get(v)).then(r => x.url = r ? URL.createObjectURL(r.blob) : '').catch(() => '');
+    urls.set(v, x);
+  }
+  return urls.get(v);
+}
+function keepUrls(list) {
+  for (const [v, x] of urls) if (!list.includes(v)) { urls.delete(v); x.ready.then(u => u && URL.revokeObjectURL(u)); }
+}
+// mp3 안에 적힌 제목, 가수, 앨범 그림을 읽는다 (ID3v2.3, 2.4)
+async function readTags(file) {
+  const h = new Uint8Array(await file.slice(0, 10).arrayBuffer()), out = {};
+  if (String.fromCharCode(h[0], h[1], h[2]) !== 'ID3' || h[3] < 3) return out;
+  const safe = (b, i) => (b[i] & 127) << 21 | (b[i+1] & 127) << 14 | (b[i+2] & 127) << 7 | b[i+3] & 127;
+  const plain = (b, i) => (b[i] << 24 | b[i+1] << 16 | b[i+2] << 8 | b[i+3]) >>> 0;
+  const len = h[3] === 4 ? safe : plain;
+  const b = new Uint8Array(await file.slice(10, 10 + Math.min(safe(h, 6), 12e6)).arrayBuffer());
+  const text = d => {
+    const e = d[0], x = d.subarray(1);
+    let t;
+    if (e === 1) t = new TextDecoder(x[0] === 0xFE ? 'utf-16be' : 'utf-16le').decode(x);
+    else if (e === 2) t = new TextDecoder('utf-16be').decode(x);
+    else try { t = new TextDecoder('utf-8', { fatal: true }).decode(x); } catch { t = new TextDecoder('euc-kr').decode(x); }
+    return t.split('\0')[0].trim();
+  };
+  let i = h[5] & 64 ? (h[3] === 4 ? safe(b, 0) : plain(b, 0) + 4) : 0;
+  while (i + 10 < b.length) {
+    const id = String.fromCharCode(...b.subarray(i, i + 4)), n = len(b, i + 4), d = b.subarray(i + 10, i + 10 + n);
+    if (!/^[A-Z][A-Z0-9]{3}$/.test(id) || !n) break;
+    if (id === 'TIT2') out.title = text(d);
+    if (id === 'TPE1') out.artist = text(d);
+    if (id === 'APIC' && !out.cover && !(h[5] & 128)) {
+      const m = d.indexOf(0, 1), type = String.fromCharCode(...d.subarray(1, m));
+      let k = m + 2;
+      if (d[0] === 1 || d[0] === 2) { while (k + 1 < d.length && (d[k] || d[k+1])) k += 2; k += 2; }
+      else k = d.indexOf(0, k) + 1;
+      if (/^image\/(jpe?g|png|webp)$/i.test(type) && k > 0) out.cover = new Blob([d.slice(k)], { type });
+    }
+    i += 10 + n;
+  }
+  return out;
+}
+async function addFiles(list, files, msg) {
+  const good = [...files].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name));
+  if (!good.length) { msg.textContent = '노래 파일이 아니에요. mp3 같은 음악 파일을 골라 주세요.'; return; }
+  let added = 0, dup = 0, why = '';
+  for (const f of good) {
+    msg.textContent = `노래를 넣는 중… (${added + dup + 1}/${good.length})`;
+    const sig = f.name + '|' + f.size;
+    if (list.tracks.some(t => t.sig === sig)) { dup++; continue; }
+    const same = lists.flatMap(l => l.tracks).find(t => t.sig === sig);
+    if (same) { list.tracks.push({ ...same }); added++; continue; }
+    try {
+      const tag = await readTags(f).catch(() => ({}));
+      const v = 'file-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const name = f.name.replace(/\.[^.]+$/, '').normalize('NFC');
+      await songs('readwrite', s => s.put({ blob: new Blob([f], { type: f.type || 'audio/mpeg' }), cover: tag.cover || null, at: Date.now() }, v));
+      list.tracks.push({ v, title: tag.title ? (tag.artist ? tag.artist + ' - ' : '') + tag.title : name, short: false, file: true, cover: !!tag.cover, sig });
+      added++;
+      save();
+    } catch (e) {
+      why = e?.name === 'QuotaExceededError' ? '저장 공간이 부족해서 나머지는 넣지 못했어요.' : '이 창에서는 파일을 저장할 수 없어요. 앱을 웹 주소로 열어 주세요.';
+      break;
+    }
+  }
+  if (added) { save(); navigator.storage?.persist?.().catch(() => {}); }
+  msg.textContent = [added && `${added}곡을 담았어요.`, dup && (added ? `${dup}곡은 이미 있어서 건너뛰었어요.` : '이미 담겨 있는 곡이에요.'), why].filter(Boolean).join(' ');
+}
+// 어느 플레이리스트에도 없는 파일은 다음에 앱을 열 때 지워 공간을 비운다
+async function sweep() {
+  if (!Array.isArray(read(KEY, null))) return;
+  const used = new Set(lists.flatMap(l => l.tracks).map(t => t.v)), old = Date.now() - 36e5;
+  for (const v of await songs('readonly', s => s.getAllKeys())) {
+    if (used.has(v)) continue;
+    const x = await songs('readonly', s => s.get(v));
+    if (x && x.at < old) await songs('readwrite', s => s.delete(v));
+  }
+}
+
 /* ---------- 알림 ---------- */
 let toastTimer, undoFn;
 function toast(text, undo) {
@@ -332,10 +460,16 @@ $('undo').addEventListener('click', () => { $('toast').hidden = true; undoFn?.()
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = { up: ['위로', 'M12 19V5M6 11l6-6 6 6'], down: ['아래로', 'M12 5v14M6 13l6 6 6-6'], name: ['이름 바꾸기', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'], drop: ['빼기', 'M6 6l12 12M18 6 6 18'] };
 const bad = new Set();
-function thumb(v) {
+const NOTE = svg('M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
+function cover(box, t) {
+  box.innerHTML = NOTE;
+  box.style.backgroundImage = '';
+  if (t?.cover) coverUrl(t.v).then(u => { if (u) { box.innerHTML = ''; box.style.backgroundImage = `url("${u}")`; } });
+}
+function thumb(x) {
   const t = el('span', 'thumb');
-  if (v) t.style.backgroundImage = `url("https://i.ytimg.com/vi/${v}/mqdefault.jpg")`;
-  else t.innerHTML = svg('M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
+  if (x && !x.file) t.style.backgroundImage = `url("https://i.ytimg.com/vi/${x.v}/mqdefault.jpg")`;
+  else cover(t, x);
   return t;
 }
 function songRow(t) {
@@ -343,7 +477,7 @@ function songRow(t) {
   li.dataset.v = t.v;
   b.type = 'button';
   b.dataset.a = 'play';
-  b.append(thumb(t.v), el('span', 'name', label(t)));
+  b.append(thumb(t), el('span', 'name', label(t)));
   li.append(b);
   return li;
 }
@@ -352,7 +486,7 @@ function drawHome() {
   $('cards').replaceChildren(...lists.map(l => {
     const b = el('button', 'card');
     b.type = 'button';
-    b.append(thumb(l.tracks[0]?.v), el('b', '', l.name), el('small', '', l.tracks.length ? l.tracks.length + '곡' : '비어 있음'));
+    b.append(thumb(l.tracks[0]), el('b', '', l.name), el('small', '', l.tracks.length ? l.tracks.length + '곡' : '비어 있음'));
     b.addEventListener('click', () => { location.hash = 'list=' + l.id; });
     return b;
   }));
@@ -379,6 +513,7 @@ function drawList() {
 function drawQueue() {
   if (!playing) return;
   $('qname').textContent = playing.name;
+  $('qmp3').hidden = !!playing.mix;
   $('savemix').hidden = !playing.mix || playing.tracks.length < 2;
   $('qtracks').replaceChildren(...playing.tracks.map(t => {
     const li = songRow(t);
@@ -401,8 +536,10 @@ function loadApi() {
     document.head.append(s);
   });
 }
+function hush() { const a = $('audio'); a.pause(); if (a.hasAttribute('src')) { a.removeAttribute('src'); a.load(); } }
 function clear() {
   turn++;
+  hush();
   try { holder?.player.destroy(); } catch {}
   holder = null;
   $('screen').replaceChildren();
@@ -410,6 +547,7 @@ function clear() {
 function panel(title, text, { link = false, again = '다시 보기' } = {}) {
   clear();
   $('screen').hidden = true;
+  $('disc').hidden = true;
   $('panel').hidden = false;
   $('ptitle').textContent = title;
   $('ptext').textContent = text;
@@ -421,7 +559,8 @@ function panel(title, text, { link = false, again = '다시 보기' } = {}) {
 const errors = {
   2: ['링크가 잘못됐어요', '링크를 다시 복사해서 붙여넣어 주세요.'],
   100: ['볼 수 없는 영상이에요', '삭제됐거나 비공개로 바뀐 영상이에요.'],
-  101: ['유튜브에서만 볼 수 있어요', '올린 사람이 다른 곳에서 재생하지 못하게 막아 둔 영상이에요.'],
+  101: ['유튜브에서만 볼 수 있어요', '유튜브가 이 앱에서는 재생하지 못하게 막은 영상이에요.'],
+  file: ['재생할 수 없는 파일이에요', '파일이 손상됐거나 이 기기에서 지원하지 않는 형식이에요.'],
   153: ['여기서는 재생할 수 없어요', '유튜브가 이 앱의 주소를 확인하지 못했어요. 앱을 웹 주소에 올려서 열어 주세요.']
 };
 errors[150] = errors[101];
@@ -444,7 +583,7 @@ function onError(code) {
   if (!playing || code === 153) return panel(...e, { link: true });
   const t = playing.tracks.find(t => t.v === current.id);
   bad.add(current.id);
-  if (++fails >= playing.tracks.length) return panel('재생할 수 있는 곡이 없어요', '담긴 곡이 모두 삭제됐거나 유튜브에서만 볼 수 있는 영상이에요.', { again: '다시 시도' });
+  if (++fails >= playing.tracks.length) return panel('재생할 수 있는 곡이 없어요', '담긴 곡이 삭제됐거나 이 앱에서 틀 수 없는 곡이에요.', { again: '다시 시도' });
   toast(`재생할 수 없는 곡을 건너뛰었어요: ${t ? label(t) : ''}`);
   step(1, true);
 }
@@ -452,7 +591,10 @@ function onError(code) {
 async function play(v) {
   current = v;
   $('panel').hidden = true;
-  $('screen').hidden = false;
+  $('screen').hidden = !!v.file;
+  $('disc').hidden = !v.file;
+  if (v.file) return playFile(v);
+  hush();
   $('watch').style.setProperty('--ratio', v.short ? 0.5625 : 1.7778);
   // 플레이어를 그대로 두고 영상만 바꿔야 휴대폰에서도 다음 곡이 저절로 나온다
   if (holder) {
@@ -460,8 +602,34 @@ async function play(v) {
     return;
   }
   const first = v.id;
-  build({ videoId: first, start: v.start || 0 }, () => { if (current.id !== first) play(current); });
+  build({ videoId: first, start: v.start || 0 }, me => { if (current.file) me.player.stopVideo(); else if (current.id !== first) play(current); });
 }
+// mp3는 유튜브 플레이어 대신 브라우저의 소리 재생기로 튼다
+async function playFile(v) {
+  if (holder?.ready) holder.player.stopVideo();
+  const a = $('audio'), t = playing.tracks.find(t => t.v === v.id), x = songUrl(v.id);
+  $('dtitle').textContent = t.title;
+  cover($('art'), t);
+  if (!x.url) await x.ready;
+  if (current !== v) return;
+  if (!x.url) { urls.delete(v.id); return onError('file'); }
+  a.src = x.url;
+  a.play().catch(() => {});
+  const q = order(), next = playing.tracks.find(t => t.v === q[(q.indexOf(v.id) + 1) % q.length]);
+  if (next?.file) songUrl(next.v);
+  keepUrls([v.id, next?.v]);
+  if ('mediaSession' in navigator) {
+    const art = t.cover ? await coverUrl(t.v) : '';
+    if (current !== v) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, album: playing.name, artwork: art ? [{ src: art }] : [] });
+  }
+}
+$('audio').addEventListener('playing', () => { if (current?.file) onState(1); });
+$('audio').addEventListener('ended', () => { if (current?.file) onState(0); });
+$('audio').addEventListener('error', () => { if (current?.file && $('audio').hasAttribute('src')) onError('file'); });
+for (const [k, d] of [['previoustrack', -1], ['nexttrack', 1]])
+  try { navigator.mediaSession.setActionHandler(k, () => { if (playing && current?.file) { fails = 0; step(d); } }); } catch {}
+
 // 플레이어를 새로 만든다. 준비되면 ready를 부른다
 async function build({ videoId, start = 0, quiet = false }, ready) {
   clear();
@@ -478,8 +646,8 @@ async function build({ videoId, start = 0, quiet = false }, ready) {
     width: '100%', height: '100%', ...(videoId && { videoId }), playerVars: vars,
     events: {
       onReady: () => { me.ready = true; if (holder === me) ready(me); },
-      onStateChange: e => { if (holder === me && !me.quiet) onState(e.data, me.player); },
-      onError: e => { if (holder === me && (!me.quiet || e.data === 153)) onError(e.data); }
+      onStateChange: e => { if (holder === me && !me.quiet && !current.file) onState(e.data, me.player); },
+      onError: e => { if (holder === me && !current.file && (!me.quiet || e.data === 153)) onError(e.data); }
     }
   });
 }
@@ -490,6 +658,7 @@ function startMix(id, v) {
   const radio = id.startsWith('RD');
   watch({ id: '', mix: id, name: radio ? '유튜브 믹스' : '유튜브 재생목록', tracks: v ? [{ v, title: '', short: false }] : [] });
   current = { id: v };
+  $('disc').hidden = true;
   $('panel').hidden = true;
   $('screen').hidden = false;
   $('watch').style.setProperty('--ratio', 1.7778);
@@ -546,7 +715,7 @@ function playTrack(v) {
   // 미리보기 창(about:srcdoc)에서는 주소를 바꿀 수 없다. 주소가 안 바뀌어도 재생은 계속한다
   try { history.replaceState(null, '', '#' + (playing.mix ? mixHash(playing.mix, v) : `play=${playing.id}&v=${v}`)); } catch {}
   document.title = t.title || '영상만';
-  play({ id: v, start: 0, short: t.short });
+  play({ id: v, start: 0, short: t.short, file: t.file });
   drawQueue();
   $('qtracks').querySelector('.now')?.scrollIntoView({ block: 'nearest' });
 }
@@ -640,6 +809,32 @@ $('make').addEventListener('click', () => {
   location.hash = 'list=' + newList().id;
   addEventListener('hashchange', () => $('name').select(), { once: true });
 });
+// 고르거나 끌어다 놓은 파일을 지금 화면에 맞는 플레이리스트에 담는다
+async function takeFiles(files) {
+  if (!files.length) return;
+  if (!$('watch').hidden) {
+    if (!playing?.id) return toast('플레이리스트를 연 다음 노래 파일을 넣어 주세요.');
+    const l = playing;
+    await addFiles(l, files, $('qmsg'));
+    if (playing === l) drawQueue();
+    return;
+  }
+  let l = openList;
+  if (!$('home').hidden) {
+    l = newList();
+    openList = l;
+    location.hash = 'list=' + l.id;
+    await new Promise(ok => addEventListener('hashchange', ok, { once: true }));
+  }
+  await addFiles(l, files, $('addmsg'));
+  if (openList === l && !$('listpage').hidden) drawList();
+}
+$('files').addEventListener('change', () => { const f = [...$('files').files]; $('files').value = ''; takeFiles(f); });
+for (const b of [$('makemp3'), ...document.querySelectorAll('.pickmp3')]) b.addEventListener('click', () => $('files').click());
+const hasFiles = e => e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); $('drop').hidden = false; } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').hidden = true; });
+addEventListener('drop', e => { $('drop').hidden = true; if (hasFiles(e)) { e.preventDefault(); takeFiles([...e.dataTransfer.files]); } });
 $('tohome').addEventListener('click', () => { location.hash = ''; });
 $('name').addEventListener('input', () => { openList.name = $('name').value.trim() || '이름 없는 플레이리스트'; save(); });
 $('name').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) $('songs').focus(); });
@@ -744,6 +939,7 @@ addEventListener('hashchange', route);
 matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintDeck);
 $('local').hidden = onWeb;
 route();
+sweep().catch(() => {});
 }
 </script>
 </body>
