@@ -131,6 +131,19 @@ li.drag{position:relative;z-index:1;background:var(--seat);border-radius:6px}
 #loading p{margin-top:10px;color:var(--dim)}
 #hotfail p{margin-bottom:14px}
 
+/* 무료 음악 */
+#fform input{flex:1 1 200px;max-width:460px;min-height:48px;padding:0 14px}
+#fform button{min-height:48px}
+#fmsg{margin:18px 0;color:var(--dim)}
+#fmsg:empty{display:none}
+#falbums{margin-top:22px}
+#fmore{margin-top:22px}
+#album .head{margin:16px 0 6px}
+#fby{margin:4px 0 14px}
+#fsongs{margin-top:14px}
+.get{width:auto;min-width:92px;padding:0 14px;font-variant-numeric:tabular-nums}
+.get.done{background:none;color:#ff9db2}
+
 /* 플레이리스트 화면 */
 .head{display:flex;gap:26px;align-items:flex-end;margin:16px 0 22px}
 .head .thumb{width:min(280px,34vw);flex:none}
@@ -199,6 +212,9 @@ dialog::backdrop{background:#000b}
   body.on.watching{--bar:178px}
   #nav{inset:auto 0 0;z-index:6;width:auto;height:calc(var(--tabs) + var(--safe));padding:4px 12px var(--safe);flex-direction:row;overflow:visible;box-shadow:0 -1px 0 var(--seat)}
   #nav .brand,#navlists{display:none}
+  #form,#fform{flex-wrap:nowrap}
+  #form button,#fform button{flex:none}
+  #link,#fq{flex:1 1 0}
   #nav a{flex:1;flex-direction:column;justify-content:center;gap:1px;min-height:48px;padding:2px;font-size:13px}
   #nav a[aria-current]{background:none;color:#ff9db2}
   body.watching #nav{display:none}
@@ -220,8 +236,9 @@ dialog::backdrop{background:#000b}
   .head{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0 16px;align-items:center;margin:8px 0 16px}
   .head>div{display:contents}
   .head .thumb{width:112px;grid-row:1/3}
-  #name{align-self:end}
-  #count{align-self:start;margin:0}
+  #name,#ftitle{align-self:end}
+  #ftitle{font-size:22px}
+  #count,#fby{align-self:start;margin:0}
   .head .row{grid-column:1/-1;margin-top:14px}
   .head .row button{padding-inline:14px}
   .add textarea{font-size:16px;white-space:nowrap}
@@ -237,7 +254,6 @@ dialog::backdrop{background:#000b}
   #watch.open #art{width:min(88cqh,60cqw)}
   #queue{width:auto}
 }
-@media (max-width:480px){#form button{flex:1}}
 </style>
 </head>
 <body>
@@ -246,6 +262,7 @@ dialog::backdrop{background:#000b}
   <div class="brand"><i></i>영상만</div>
   <a href="#" data-p="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>홈</a>
   <a href="#hot" data-p="hot"><svg viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 7-8M15 7h6v6"/></svg>인기</a>
+  <a href="#free" data-p="free"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>다운</a>
   <a href="#library" data-p="library"><svg viewBox="0 0 24 24"><path d="M4 5v14M9 5v14M13.500 5.500l5.500 13.500"/></svg>보관함</a>
   <div id="navlists"></div>
 </nav>
@@ -286,6 +303,24 @@ dialog::backdrop{background:#000b}
   <div id="loading" hidden><div id="loader"></div><p role="status">유튜브에서 순위를 가져오는 중…</p></div>
   <div id="hotfail" hidden><p id="hotwhy"></p><button type="button" id="hotagain">다시 시도</button></div>
   <ol id="chart"></ol>
+</main>
+
+<main class="page" id="free" hidden>
+  <div id="fsearch">
+    <h1>무료 음악 다운받기</h1>
+    <p class="dim">음악가가 무료로 나눠 준 노래예요. 받아 두면 인터넷 없이도 나와요. 유명한 노래와 유튜브 노래는 여기에 없어요.</p>
+    <div class="chips" id="genres" role="group" aria-label="장르 고르기"></div>
+    <form id="fform"><input id="fq" type="text" autocomplete="off" enterkeyhint="search" aria-label="무료 음악 찾기" placeholder="영어로 찾기 (예: love, winter)"><button type="submit">찾기</button></form>
+  </div>
+  <div id="album" hidden>
+    <button type="button" class="quiet" id="fback">목록으로</button>
+    <div class="head"><span class="thumb" id="fart"></span><div><h1 id="ftitle"></h1><p class="dim" id="fby"></p><div class="row"><button type="button" id="fall">전체 다운</button><a class="btn quiet" id="fsrc" target="_blank" rel="noopener">출처 보기</a></div></div></div>
+    <p class="note" id="flic"></p>
+  </div>
+  <p id="fmsg" role="status"></p>
+  <div class="cards" id="falbums"></div>
+  <button type="button" class="quiet" id="fmore" hidden>더 보기</button>
+  <ol id="fsongs"></ol>
 </main>
 
 <main class="page" id="library" hidden>
@@ -391,7 +426,7 @@ const D = {
   play: 'M8 5v14l11-7z', pause: 'M8 5v14M16 5v14', dots: 'M5 12h.01M12 12h.01M19 12h.01', drop: 'M6 6l12 12M18 6 6 18',
   name: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', next: 'M4 7h11M4 12h7M4 17h7M15 12v8l6-4z', add: 'M4 7h12M4 12h12M4 17h7M18 14v6M15 17h6',
   radio: 'M12 12h.01M8.500 8.500a5 5 0 0 0 0 7M15.500 8.500a5 5 0 0 1 0 7M5.500 5.500a9 9 0 0 0 0 13M18.500 5.500a9 9 0 0 1 0 13', moon: 'M20 14A8 8 0 1 1 10 4a6.500 6.500 0 0 0 10 10z',
-  out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', down: 'M5 9l7 7 7-7', up: 'M5 15l7-7 7 7'
+  get: 'M12 4v11M7 11l5 5 5-5M5 20h14', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', down: 'M5 9l7 7 7-7', up: 'M5 15l7-7 7 7'
 };
 
 /* ---------- 저장 ---------- */
@@ -748,6 +783,172 @@ async function sweep() {
 }
 
 
+/* ---------- 무료 음악 다운 ---------- */
+// 인터넷 아카이브의 넷레이블 모음에서 크리에이티브 커먼즈(CC)로 공개한 음악만 찾는다
+const IA = 'https://archive.org/', SAVED = 'saved';
+const GENRE = { '피아노': 'subject:piano', '어쿠스틱': 'subject:acoustic', '노래(보컬)': '(subject:vocal OR subject:vocals OR subject:"singer-songwriter")', '팝': 'subject:pop', '인디': 'subject:indie', '록': 'subject:rock', '재즈': 'subject:jazz', '힙합': 'subject:("hip-hop" OR hiphop)', '로파이': 'subject:(lofi OR "lo-fi")', '잔잔한 음악': 'subject:ambient', '일렉트로닉': 'subject:electronic', '클래식': 'subject:classical' };
+const free = { genre: '피아노', q: '', page: 0, albums: [], more: false, album: null, busy: false, msg: '', turn: 0 };
+const one = x => Array.isArray(x) ? x.join(', ') : x || '';
+const getting = new Map();                                 // sig -> 받는 중 %
+const savedList = () => lists.find(l => l.id === SAVED);
+const has = sig => allSongs().find(t => t.sig === sig);
+const licence = url => {
+  const m = one(url).match(/licenses\/([a-z-]+)\/([\d.]+)/i);
+  return m ? 'CC ' + m[1].toUpperCase() + ' ' + m[2] : /publicdomain/.test(one(url)) ? '자유 이용 (퍼블릭 도메인)' : 'CC';
+};
+async function json(url) { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function findFree(more) {
+  const mine = ++free.turn;
+  if (offline()) { free.busy = false; free.msg = '인터넷이 있을 때 노래를 받을 수 있어요. 받아 둔 노래는 보관함에 있어요.'; return drawFree(); }
+  if (!more) { free.page = 0; free.albums = []; }
+  free.busy = true;
+  free.msg = '찾는 중…';
+  drawFree();
+  const words = free.q.replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).map(w => '"' + w + '"').join(' AND ');
+  const q = 'collection:netlabels AND mediatype:audio AND licenseurl:*creativecommons.org* AND format:"VBR MP3" AND ' + (words ? '(' + words + ')' : GENRE[free.genre]);
+  try {
+    const j = await json(IA + 'advancedsearch.php?output=json&rows=24&page=' + (free.page + 1) + '&sort[]=' + encodeURIComponent('downloads desc') + ['identifier', 'title', 'creator', 'licenseurl'].map(f => '&fl[]=' + f).join('') + '&q=' + encodeURIComponent(q));
+    if (mine !== free.turn) return;
+    free.page++;
+    free.albums.push(...j.response.docs.filter(d => !free.albums.some(a => a.identifier === d.identifier)));
+    free.more = j.response.numFound > free.page * 24;
+    free.msg = free.albums.length ? '' : '찾은 음악이 없어요. 다른 영어 단어로 찾거나 장르를 골라 보세요.';
+  } catch { if (mine === free.turn) free.msg = '음악을 찾지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+  if (mine !== free.turn) return;
+  free.busy = false;
+  drawFree();
+}
+const seconds = x => String(x || '').includes(':') ? String(x).split(':').reduce((a, b) => a * 60 + +b, 0) : +x || 0;
+async function openAlbum(id) {
+  const mine = ++free.turn;
+  free.busy = false;
+  free.album = { id, title: '', songs: [] };
+  free.msg = '노래를 불러오는 중…';
+  drawFree();
+  try {
+    const j = await json(IA + 'metadata/' + encodeURIComponent(id)), m = j.metadata || {}, mp3 = (j.files || []).filter(f => /MP3/i.test(f.format || '') && f.private !== 'true');
+    if (mine !== free.turn) return;
+    if (!/creativecommons\.org/.test(one(m.licenseurl))) throw 0;
+    const best = [mp3.filter(f => f.format === 'VBR MP3'), mp3.filter(f => !/^64/.test(f.format)), mp3].find(x => x.length) || [];
+    const by = one(m.creator);
+    free.album = { id, title: one(m.title) || id, by, lic: one(m.licenseurl), songs: best.map(f => ({
+      name: f.name, size: +f.size || 0, len: seconds(f.length), sig: 'ia|' + id + '|' + f.name,
+      title: one(f.title) || f.name.replace(/^.*\//, '').replace(/\.mp3$/i, '').replace(/_/g, ' '), by: one(f.artist) || one(f.creator) || by
+    })) };
+    free.msg = best.length ? '' : '받을 수 있는 mp3가 없는 앨범이에요.';
+  } catch { if (mine !== free.turn) return; free.msg = offline() ? '인터넷이 있을 때 노래를 받을 수 있어요.' : '이 앨범을 열지 못했어요. 다른 앨범을 골라 주세요.'; }
+  drawFree();
+}
+async function getSong(al, s, quiet) {
+  const old = has(s.sig);
+  if (old) {
+    if (!savedList()?.tracks.some(t => t.sig === s.sig)) keepSong(bare(old));
+    return old;
+  }
+  if (getting.has(s.sig)) return null;
+  getting.set(s.sig, 0);
+  paintGet(s.sig);
+  try {
+    const r = await fetch(IA + 'download/' + encodeURIComponent(al.id) + '/' + s.name.split('/').map(encodeURIComponent).join('/'));
+    if (!r.ok) throw new Error(r.status);
+    const total = +r.headers.get('content-length') || s.size, parts = [];
+    let got = 0;
+    for (const rd = r.body.getReader();;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      const p = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
+      if (p !== getting.get(s.sig)) { getting.set(s.sig, p); paintGet(s.sig); }
+    }
+    if (!got || (total && got < total * .98)) throw new Error('cut');
+    const blob = new Blob(parts, { type: 'audio/mpeg' }), tag = await readTags(blob).catch(() => null);
+    const art = tag?.cover || await fetch(IA + 'services/img/' + encodeURIComponent(al.id)).then(r => r.ok ? r.blob() : null).catch(() => null);
+    const v = 'file-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await songs('readwrite', st => st.put({ blob, cover: art, at: Date.now() }, v));
+    const t = { v, title: s.title, by: s.by, short: false, file: true, video: false, cover: !!art, sig: s.sig, src: IA + 'details/' + al.id, lic: licence(al.lic) };
+    keepSong(t);
+    navigator.storage?.persist?.().catch(() => {});
+    if (!quiet) toast(`받았어요: ${t.title}. 이제 인터넷 없이도 나와요.`);
+    return t;
+  } catch (e) {
+    toast(e?.name === 'QuotaExceededError' ? '저장 공간이 부족해서 받지 못했어요.' : '노래를 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    return null;
+  } finally { getting.delete(s.sig); paintGet(s.sig); drawNav(); }
+}
+function keepSong(t) {
+  let l = savedList();
+  if (!l) lists.push(l = { id: SAVED, name: '받은 음악', tracks: [] });
+  l.tracks.push(t);
+  save();
+  if (playing === l) { drawQueue(); paintBar(); }
+}
+function paintGet(sig) {
+  const b = [...document.querySelectorAll('#fsongs .get')].find(b => b.dataset.sig === sig);
+  if (b) { const p = getting.get(sig), ok = has(sig); b.textContent = p != null ? p + '%' : ok ? '받음' : '다운'; b.disabled = p != null; b.classList.toggle('done', !!ok); }
+  const al = free.album, left = al?.songs.filter(s => !has(s.sig)) || [];
+  $('fall').disabled = !left.length || getting.size > 0;
+  $('fall').textContent = !al?.songs.length ? '전체 다운' : left.length ? `전체 다운 (${left.length}곡, ${Math.max(1, Math.round(left.reduce((a, s) => a + s.size, 0) / 1e6))}MB)` : '모두 받았어요';
+}
+function drawFree() {
+  const al = free.album;
+  $('fsearch').hidden = !!al;
+  $('album').hidden = !al;
+  $('fmsg').textContent = free.msg;
+  $('falbums').hidden = !!al;
+  $('fmore').hidden = !!al || !free.more || !free.albums.length;
+  $('fmore').disabled = free.busy;
+  $('fsongs').hidden = !al;
+  const art = (box, id) => { box.style.backgroundImage = `url("${IA}services/img/${encodeURIComponent(id)}")`; return box; };
+  if (!al) {
+    $('genres').replaceChildren(...Object.keys(GENRE).map(g => { const b = btn('', g, () => { free.genre = g; free.q = $('fq').value = ''; findFree(); }); b.setAttribute('aria-pressed', !free.q && g === free.genre); return b; }));
+    $('falbums').replaceChildren(...free.albums.map(a => card(art(el('span', 'thumb'), a.identifier), one(a.title), one(a.creator), () => go('free=' + encodeURIComponent(a.identifier)))));
+    return;
+  }
+  art($('fart'), al.id);
+  $('ftitle').textContent = al.title || '앨범';
+  $('fby').textContent = al.by || '';
+  $('fsrc').href = IA + 'details/' + al.id;
+  $('flic').textContent = al.lic ? `${licence(al.lic)} 라이선스 · 혼자 듣는 건 괜찮아요. 다른 곳에 올리거나 고쳐 쓰려면 출처 보기에서 조건을 확인하세요.` : '';
+  $('fsongs').replaceChildren(...al.songs.map(s => {
+    const li = el('li'), m = el('span', 'meta'), info = [s.by, s.len && clock(s.len), s.size && (s.size / 1e6).toFixed(1) + 'MB'].filter(Boolean).join(' · ');
+    const hear = async () => { const t = await getSong(al, s, true); if (t && page === 'free' && free.album === al) go(`play=${SAVED}&v=${savedList().tracks.find(x => x.sig === s.sig).v}`); };
+    const b = btn('song', null, hear), g = btn('get quiet', '', () => has(s.sig) ? hear() : getSong(al, s));
+    m.append(el('span', 'name', s.title), el('span', 'by', info));
+    b.append(m);
+    b.title = '받아서 바로 듣기';
+    g.dataset.sig = s.sig;
+    g.setAttribute('aria-label', '다운: ' + s.title);
+    li.append(b, g);
+    return li;
+  }));
+  al.songs.forEach(s => paintGet(s.sig));
+  paintGet('');
+}
+$('fform').addEventListener('submit', e => { e.preventDefault(); free.q = $('fq').value.trim(); findFree(); });
+$('fmore').addEventListener('click', () => findFree(true));
+$('fback').addEventListener('click', () => go('free'));
+$('fall').addEventListener('click', async () => {
+  const al = free.album;
+  let n = 0;
+  for (const s of al.songs) if (!has(s.sig)) { if (await getSong(al, s, true)) n++; else break; }
+  if (n && al.songs.every(s => has(s.sig))) toast(`${n}곡을 받았어요. 보관함의 받은 음악에 있어요.`);
+});
+// 앱 안의 내 파일을 기기의 다운로드 폴더로 꺼낸다
+async function exportSong(t) {
+  const r = await songs('readonly', s => s.get(t.v)).catch(() => null);
+  if (!r) return toast('파일을 찾지 못했어요.');
+  const ext = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/flac': 'flac', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }[r.blob.type] || (t.video ? 'mp4' : 'mp3');
+  const a = el('a'), url = URL.createObjectURL(r.blob);
+  a.href = url;
+  a.download = ((t.by ? t.by + ' - ' : '') + t.title).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120) + '.' + ext;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 6e4);
+  toast('기기의 다운로드 폴더에 저장했어요.');
+}
+
 /* ---------- 알림과 메뉴 ---------- */
 let toastTimer, undoFn;
 function toast(text, undo) {
@@ -798,6 +999,8 @@ function songMenu(t, { list, row, player } = {}) {
     player && ['moon', '잠들기 예약', sleepMenu, sleepText()],
     row && ['name', '이름 바꾸기', () => rename(row, t)],
     list && ['drop', '이 목록에서 빼기', () => dropSong(list, t)],
+    t.file && ['get', '기기에 파일로 저장', () => exportSong(t)],
+    t.src && ['out', '출처 보기', t.src, t.lic],
     !t.file && ['out', '유튜브에서 열기', 'https://www.youtube.com/watch?v=' + t.v],
     player && ['drop', '그만 듣기', stop]
   ]);
@@ -961,6 +1164,7 @@ function redraw() {
   if (page === 'home') drawHome();
   if (page === 'library') drawLibrary();
   if (page === 'hot') drawHot();
+  if (page === 'free') drawFree();
   if (page === 'listpage' && openList) drawList();
   if (page === 'find') drawFind($('link').value.trim());
 }
@@ -1331,8 +1535,8 @@ const go = h => { if (location.hash.replace(/^#/, '') === h) route(); else locat
 function show(id) {
   if (id !== 'watch' && !$('panel').hidden && playing) { page = id; stop(); }
   page = id;
-  for (const x of ['home', 'hot', 'library', 'find', 'listpage']) $(x).hidden = x !== id;
-  $('top').hidden = id === 'listpage' || id === 'watch';
+  for (const x of ['home', 'hot', 'free', 'library', 'find', 'listpage']) $(x).hidden = x !== id;
+  $('top').hidden = id === 'listpage' || id === 'watch' || id === 'free';
   paintBar();
   redraw();
 }
@@ -1369,9 +1573,9 @@ function route() {
     return playTrack(playing.tracks.find(t => t.v === first), { start: first === v ? t : 0 });
   }
   const l = lists.find(l => l.id === p.get('list'));
-  const hot = p.has('hot');
+  const hot = p.has('hot'), dl = p.has('free');
   if (hot) { tab = CHART[p.get('hot')] ? p.get('hot') : 'hot'; chartError = ''; }
-  lastPage = l ? 'list=' + l.id : hot || h === 'library' ? h : id && CHART[id] ? (id === 'hot' ? 'hot' : 'hot=' + id) : '';
+  lastPage = l ? 'list=' + l.id : hot || dl || h === 'library' ? h : id && CHART[id] ? (id === 'hot' ? 'hot' : 'hot=' + id) : '';
   if (id && CHART[id]) return go(lastPage);           // 순위를 아직 못 받았으면 순위 화면부터 연다
   if (l) {
     if (openList !== l) { editing = false; $('addmsg').textContent = ''; $('name').blur(); }
@@ -1380,6 +1584,13 @@ function route() {
   } else {
     $('link').value = '';
     $('msg').textContent = '';
+  }
+  if (dl && !l) {
+    const al = /^[\w.-]+$/.test(p.get('free') || '') ? p.get('free') : '';
+    show('free');
+    if (al) { if (free.album?.id !== al || !free.album.songs.length) openAlbum(al); else drawFree(); }
+    else { if (free.album) { free.album = null; free.turn++; free.busy = false; free.msg = ''; } if (!free.albums.length) findFree(); else drawFree(); }
+    return scrollTo(0, 0);
   }
   show(l ? 'listpage' : hot ? 'hot' : h === 'library' ? 'library' : 'home');
   if (hot) { askAll(chartSongs(tab)); wantChart(tab); }
