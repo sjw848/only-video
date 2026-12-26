@@ -112,6 +112,18 @@ li.now .name{font-weight:700}
 .grip{cursor:grab;touch-action:none;color:var(--dim)}
 li.drag{position:relative;z-index:1;background:var(--seat);border-radius:6px}
 
+/* 인기 음악 */
+.chips{display:flex;gap:8px;margin:14px 0 10px;overflow-x:auto;scrollbar-width:none}
+.chips button{flex:none;min-height:42px;padding:0 16px;border-radius:99px;background:var(--seat);color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--ink);color:#23090f}
+#hotacts{margin:16px 0 18px}
+.rank{flex:none;width:38px;text-align:center;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+#loading{margin:18px 0}
+#loader{width:356px;max-width:100%;height:200px;background:#000;border-radius:4px;overflow:hidden}
+#loader iframe{display:block;width:100%;height:100%;border:0}
+#loading p{margin-top:10px;color:var(--dim)}
+#hotfail p{margin-bottom:14px}
+
 /* 플레이리스트 화면 */
 .head{display:flex;gap:26px;align-items:flex-end;margin:16px 0 22px}
 .head .thumb{width:min(280px,34vw);flex:none}
@@ -207,6 +219,8 @@ dialog::backdrop{background:#000b}
   .add textarea{font-size:16px;white-space:nowrap}
   .editing .song .thumb{display:none}
   .editing .icon{width:40px}
+  .rank{width:30px;font-size:16px}
+  #chart .song .thumb{width:84px}
   body.small:not(.sound) #toast{bottom:calc(var(--bar) + var(--tabs) + var(--safe) + 222px)}
   body.small #watch{right:8px;width:min(362px,calc(100vw - 16px));bottom:calc(var(--bar) + var(--tabs) + var(--safe) + 8px)}
 }
@@ -223,6 +237,7 @@ dialog::backdrop{background:#000b}
 <nav id="nav" aria-label="메뉴">
   <div class="brand"><i></i>영상만</div>
   <a href="#" data-p="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>홈</a>
+  <a href="#hot" data-p="hot"><svg viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 7-8M15 7h6v6"/></svg>인기</a>
   <a href="#library" data-p="library"><svg viewBox="0 0 24 24"><path d="M4 5v14M9 5v14M13.500 5.500l5.500 13.500"/></svg>보관함</a>
   <div id="navlists"></div>
 </nav>
@@ -244,12 +259,23 @@ dialog::backdrop{background:#000b}
   </section>
   <button type="button" id="resume" hidden></button>
   <section id="srecent" aria-labelledby="h1r"><header><h2 id="h1r">다시 듣기</h2></header><div class="lane" id="recent"></div></section>
+  <section id="shot" aria-labelledby="h1h"><header><h2 id="h1h">지금 뜨는 음악</h2><a class="btn quiet" href="#hot">순위 보기</a></header><div class="lane" id="hots"></div></section>
   <section id="smix" aria-labelledby="h1m"><header><h2 id="h1m">비슷한 노래 이어 듣기</h2></header><div class="lane" id="mixes"></div></section>
   <section id="slists" aria-labelledby="h1l">
     <header><h2 id="h1l">내 플레이리스트</h2><div class="row"><button type="button" class="quiet mklist">새로 만들기</button><button type="button" class="quiet pickfile">내 파일 넣기</button></div></header>
     <div class="cards" id="cards"></div>
   </section>
   <div id="extra"><button type="button" class="quiet" id="install" hidden>이 기기에 앱으로 설치</button><p class="note" id="tip" hidden></p></div>
+</main>
+
+<main class="page" id="hot" hidden>
+  <h1>유튜브 인기 음악</h1>
+  <div class="chips" id="chips" role="group" aria-label="순위 고르기"></div>
+  <p class="dim" id="hotnote"></p>
+  <div class="row" id="hotacts"><button type="button" id="hotplay">전체 재생</button><button type="button" class="quiet" id="hotmix">섞어서 재생</button><button type="button" class="quiet" id="hotsave">플레이리스트로 저장</button><button type="button" class="quiet" id="hotnew">새로 고침</button></div>
+  <div id="loading" hidden><div id="loader"></div><p role="status">유튜브에서 순위를 가져오는 중…</p></div>
+  <div id="hotfail" hidden><p id="hotwhy"></p><button type="button" id="hotagain">다시 시도</button></div>
+  <ol id="chart"></ol>
 </main>
 
 <main class="page" id="library" hidden>
@@ -374,11 +400,12 @@ const kept = v => lists.some(l => l.tracks.some(t => t.v === v));
 const recentSongs = () => recent.filter(t => !t.file || kept(t.v));
 // 'all'과 'recent'는 저장된 목록이 아니라 그때그때 만드는 목록이다
 function findList(id) {
+  if (CHART[id]) return { id, name: CHART[id].name, virtual: true, tracks: chartSongs(id) };
   if (id === 'all') return { id, name: '모든 노래', virtual: true, tracks: allSongs() };
   if (id === 'recent') return { id, name: '최근 들은 노래', virtual: true, tracks: recentSongs() };
   return lists.find(l => l.id === id);
 }
-const known = v => allSongs().find(t => t.v === v) || recent.find(t => t.v === v);
+const known = v => allSongs().find(t => t.v === v) || recent.find(t => t.v === v) || chartAll().find(t => t.v === v);
 const bare = t => { const { n, at, ...x } = t; return x; };
 
 /* ---------- 링크 읽기 ---------- */
@@ -405,7 +432,7 @@ function parseAll(text) {
 const asking = new Set(), waiting = [];
 let busy = 0;
 const label = t => t.title || (asking.has(t.v) ? '제목 가져오는 중…' : '제목 없는 곡');
-const every = () => [...lists.flatMap(l => l.tracks), ...recent, ...(playing?.tracks || []), ...upNext];
+const every = () => [...lists.flatMap(l => l.tracks), ...recent, ...(playing?.tracks || []), ...upNext, ...chartAll()];
 function paintTitle(v) {
   const t = every().find(t => t.v === v);
   if (!t) return;
@@ -419,7 +446,7 @@ function setTitle(v, title, by) {
     if (!t.title && title) { t.title = title; changed = true; }
     if (t.by === undefined && by !== undefined) { t.by = by; changed = true; }
   }
-  if (changed) { save(); write(REC, recent); }
+  if (changed) { save(); write(REC, recent); keepCharts(); }
   paintTitle(v);
 }
 const wants = t => !t.file && (!t.title || t.by === undefined);
@@ -499,6 +526,85 @@ function addForm(form, box, msg, getList, after) {
   form.addEventListener('submit', e => { e.preventDefault(); put(); box.focus(); });
   box.addEventListener('paste', () => setTimeout(() => { if (parseAll(box.value).length) put(); }));
   box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); put(); } });
+}
+
+/* ---------- 유튜브 인기 음악 순위 ---------- */
+// 유튜브가 공식으로 올리는 대한민국 순위 재생목록. 번호는 music.youtube.com/charts 에서 확인했다
+const CHART = {
+  hot: { name: '급상승', note: '오늘 순위에는 올랐는데 이번 주 TOP 100에는 아직 없는, 지금 막 뜨는 음악 영상이에요. 숫자는 오늘 순위예요.', from: ['daily', 'weekly'] },
+  daily: { name: '오늘의 인기', note: '오늘 대한민국에서 많이 본 음악 영상 순위예요. 매일 바뀌어요.', list: 'PL4fGSI1pDJn6Q7vxp4-2ETPMtSuAPuZ8Y' },
+  weekly: { name: '이번 주 인기', note: '이번 주 대한민국에서 많이 본 뮤직비디오 순위예요.', list: 'PL4fGSI1pDJn5S09aId3dUGp40ygUqmPGc' },
+  live: { name: '라이브', note: '이번 주 대한민국에서 많이 본 라이브 영상 순위예요.', list: 'PL4fGSI1pDJn6MANUMcMrfYVsDupx00ya1' }
+};
+const CKEY = 'only-video.charts', FRESH = 3 * 36e5;
+let charts = read(CKEY, {}), chartTimer, tab = 'hot', loading = null, chartError = '';   // {daily: {at, tracks}}
+if (!charts || typeof charts !== 'object' || Array.isArray(charts)) charts = {};
+const keepCharts = () => { clearTimeout(chartTimer); chartTimer = setTimeout(() => write(CKEY, charts), 400); };
+const chartAll = () => Object.values(charts).flatMap(c => c?.tracks || []);
+const need = id => CHART[id].from || [id];
+const chartAt = id => Math.min(...need(id).map(k => charts[k]?.at || 0));
+function chartSongs(id) {
+  if (id !== 'hot') return charts[id]?.tracks || [];
+  if (!charts.daily || !charts.weekly) return [];
+  const week = new Set(charts.weekly.tracks.map(t => t.v));
+  return charts.daily.tracks.filter(t => !week.has(t.v));
+}
+// 플레이어에 재생목록을 걸기만 하고 틀지는 않은 채 곡 번호를 받는다. 듣던 노래는 그대로 나온다
+async function fetchCharts(ids) {
+  const YT = await loadApi(), box = document.createElement('div');
+  $('loader').replaceChildren(box);
+  let player;
+  try {
+    await new Promise((ok, no) => {
+      const timer = setTimeout(no, 12000);
+      const vars = { playsinline: 1, rel: 0 };
+      if (onWeb) vars.origin = location.origin;
+      player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); ok(); } } });
+    });
+    let last = '';
+    for (const id of ids) {
+      player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
+      let got = null;
+      for (let i = 0; i < 90; i++) {
+        await new Promise(ok => setTimeout(ok, 100));
+        const a = player.getPlaylist?.();
+        if (a?.length && a.join() !== last) { got = a; break; }
+      }
+      if (!got) throw new Error(id);
+      last = got.join();
+      charts[id] = { at: Date.now(), tracks: [...new Set(got)].map(asTrack) };
+      askAll(charts[id].tracks);
+    }
+    keepCharts();
+  } finally {
+    try { player?.destroy(); } catch {}
+    $('loader').replaceChildren();
+  }
+}
+function wantChart(id, force) {
+  const ids = need(id).filter(k => force || !charts[k] || Date.now() - charts[k].at > FRESH);
+  if (loading) return loading.then(() => { if (!force) wantChart(tab); });
+  if (!ids.length) return;
+  chartError = '';
+  loading = fetchCharts(ids).catch(() => {
+    chartError = onWeb ? '순위를 가져오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.' : '미리보기나 파일로 열면 순위를 가져올 수 없어요. 웹 주소에 올려서 열어 주세요.';
+  }).finally(() => { loading = null; redraw(); });
+  if (page === 'hot') drawHot();
+}
+function drawHot() {
+  const list = chartSongs(tab), at = chartAt(tab), day = new Map((charts.daily?.tracks || []).map((t, i) => [t.v, i + 1]));
+  $('chips').replaceChildren(...Object.entries(CHART).map(([k, c]) => { const b = btn('', c.name, () => go(k === 'hot' ? 'hot' : 'hot=' + k)); b.setAttribute('aria-pressed', k === tab); return b; }));
+  $('hotnote').textContent = CHART[tab].note + (at ? ` ${new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 가져왔어요.` : '');
+  $('loading').hidden = !loading;
+  $('hotacts').hidden = !list.length;
+  $('hotnew').disabled = !!loading;
+  $('hotfail').hidden = !!loading || !(chartError || (at && !list.length));
+  $('hotwhy').textContent = chartError || '지금은 새로 뜨는 노래가 없어요. 오늘의 인기를 봐 주세요.';
+  $('chart').replaceChildren(...list.map((t, i) => {
+    const li = songRow(t, () => go(`play=${tab}&v=${t.v}`), () => songMenu(t));
+    li.prepend(el('span', 'rank', tab === 'hot' ? day.get(t.v) : i + 1));
+    return li;
+  }));
 }
 
 /* ---------- mp3 파일 ---------- */
@@ -762,6 +868,9 @@ function drawHome() {
   const count = new Map(recent.map(t => [t.v, t.n || 1]));
   const seeds = [...new Map([...allSongs(), ...recent].filter(t => !t.file).map(t => [t.v, t])).values()]
     .map(t => [t, (count.get(t.v) || 0) + (liked(t.v) ? 5 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+  const hot = chartSongs('hot').slice(0, 14);
+  $('hots').replaceChildren(...hot.map(t => card(thumb(t), label(t), t.by || '', () => go('play=hot&v=' + t.v), t.v)));
+  $('hots').hidden = !hot.length;
   $('smix').hidden = !seeds.length;
   $('mixes').replaceChildren(...seeds.map(t => card(thumb(t), label(t), '이 노래로 시작하는 믹스', () => go(mixHash('RD' + t.v, t.v)), null, 'mixcard')));
   $('slists').hidden = !$('welcome').hidden;
@@ -830,6 +939,7 @@ function redraw() {
   drawNav();
   if (page === 'home') drawHome();
   if (page === 'library') drawLibrary();
+  if (page === 'hot') drawHot();
   if (page === 'listpage' && openList) drawList();
   if (page === 'find') drawFind($('link').value.trim());
 }
@@ -847,27 +957,30 @@ function paintBar() {
   document.body.classList.toggle('watching', page === 'watch');
   document.body.classList.toggle('small', on && page !== 'watch');
   document.body.classList.toggle('sound', on && !!current.file && !current.video);
-  if (!on || !t) return;
-  if (barKey !== t.v + !!t.cover) { cover($('bart'), t); barKey = t.v + !!t.cover; }
-  $('bname').textContent = label(t);
-  $('bby').textContent = t.by || playing.name;
-  $('binfo').setAttribute('aria-label', page === 'watch' ? label(t) : '크게 보기: ' + label(t));
+  if (!on) return;
+  const tools = ['play', 'like', 'dots', 'mix', 'loop', 'prev', 'next', 'qbtn'];
+  tools.forEach(id => { $(id).disabled = !t; });
+  const key = t ? t.v + !!t.cover : '';
+  if (barKey !== key) { cover($('bart'), t); barKey = key; }
+  $('bname').textContent = t ? label(t) : playing.name;
+  $('bby').textContent = t ? t.by || playing.name : $('panel').hidden ? '곡 목록을 가져오는 중…' : '';
+  $('binfo').setAttribute('aria-label', (page === 'watch' ? '' : '크게 보기: ') + $('bname').textContent);
   const set = (id, d, text, cls = '', fill = '') => { $(id).innerHTML = svg(d, fill); $(id).title = text; $(id).setAttribute('aria-label', text); $(id).className = 'icon ' + cls; };
   set('play', running ? D.pause : D.play, running ? '일시정지' : '재생', '', running ? '' : 'fill');
-  const like = liked(t.v);
+  const like = !!t && liked(t.v);
   set('like', D.heart, like ? '좋아요 취소' : '좋아요', like ? 'on' : '', like ? 'fill' : '');
   set('fold', page === 'watch' ? D.down : D.up, page === 'watch' ? '작게 보기' : '크게 보기');
   const tog = (id, active, text) => { $(id).className = 'icon ' + (active ? 'on' : 'off'); $(id).title = text; $(id).setAttribute('aria-label', text); };
   tog('mix', opt.shuffle, opt.shuffle ? '섞어 듣기 켜짐' : '섞어 듣기 꺼짐');
   tog('loop', opt.repeat !== 'off', { all: '전체 반복', one: '한 곡 반복', off: '반복 꺼짐' }[opt.repeat]);
   $('one').style.display = opt.repeat === 'one' ? '' : 'none';
-  $('next').disabled = playing.tracks.length < 2 && !upNext.length;
-  $('prev').disabled = playing.tracks.length < 2;
+  $('next').disabled = !t || (playing.tracks.length < 2 && !upNext.length);
+  $('prev').disabled = !t || playing.tracks.length < 2;
   const tall = matchMedia('(orientation:portrait) and (max-width:900px)').matches;
-  const open = page === 'watch' && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
+  const open = page === 'watch' && !!t && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
   $('queue').hidden = !open;
   $('watch').classList.toggle('open', open);
-  $('qbtn').disabled = !!playing.one && !upNext.length;
+  $('qbtn').disabled = !t || (!!playing.one && !upNext.length);
   $('qbtn').className = 'icon ' + (open ? 'on' : '');
   $('qbtn').setAttribute('aria-expanded', open);
 }
@@ -1191,7 +1304,7 @@ const go = h => { if (location.hash.replace(/^#/, '') === h) route(); else locat
 function show(id) {
   if (id !== 'watch' && !$('panel').hidden && playing) { page = id; stop(); }
   page = id;
-  for (const x of ['home', 'library', 'find', 'listpage']) $(x).hidden = x !== id;
+  for (const x of ['home', 'hot', 'library', 'find', 'listpage']) $(x).hidden = x !== id;
   $('top').hidden = id === 'listpage' || id === 'watch';
   paintBar();
   redraw();
@@ -1228,7 +1341,10 @@ function route() {
     return playTrack(playing.tracks.find(t => t.v === first), { start: first === v ? t : 0 });
   }
   const l = lists.find(l => l.id === p.get('list'));
-  lastPage = l ? 'list=' + l.id : h === 'library' ? h : '';
+  const hot = p.has('hot');
+  if (hot) { tab = CHART[p.get('hot')] ? p.get('hot') : 'hot'; chartError = ''; }
+  lastPage = l ? 'list=' + l.id : hot || h === 'library' ? h : id && CHART[id] ? (id === 'hot' ? 'hot' : 'hot=' + id) : '';
+  if (id && CHART[id]) return go(lastPage);           // 순위를 아직 못 받았으면 순위 화면부터 연다
   if (l) {
     if (openList !== l) { editing = false; $('addmsg').textContent = ''; $('name').blur(); }
     openList = l;
@@ -1237,7 +1353,8 @@ function route() {
     $('link').value = '';
     $('msg').textContent = '';
   }
-  show(l ? 'listpage' : h === 'library' ? 'library' : 'home');
+  show(l ? 'listpage' : hot ? 'hot' : h === 'library' ? 'library' : 'home');
+  if (hot) { askAll(chartSongs(tab)); wantChart(tab); }
   if (page === 'library') askAll(allSongs());
   scrollTo(0, 0);
 }
@@ -1259,7 +1376,7 @@ $('link').addEventListener('input', () => {
   const q = $('link').value.trim(), url = /^https?:|youtu\.?be/i.test(q);
   $('msg').textContent = '';
   if (q && !url) { if (page !== 'find') show('find'); else drawFind(q); }
-  else if (page === 'find') show(lastPage === 'library' ? 'library' : 'home');
+  else if (page === 'find') show(lastPage === 'library' ? 'library' : /^hot/.test(lastPage) ? 'hot' : 'home');
 });
 $('link').addEventListener('paste', () => setTimeout(() => { const h = linkHash($('link').value); if (h && /youtu/i.test($('link').value)) go(h); }));
 
@@ -1274,6 +1391,15 @@ $('name').addEventListener('blur', () => { if (openList) $('name').value = openL
 const startAll = (id, mix) => { opt.shuffle = mix; saveOpt(); go('play=' + id); };
 $('playall').addEventListener('click', () => startAll(openList.id, false));
 $('playmix').addEventListener('click', () => startAll(openList.id, true));
+$('hotplay').addEventListener('click', () => startAll(tab, false));
+$('hotmix').addEventListener('click', () => startAll(tab, true));
+$('hotnew').addEventListener('click', () => wantChart(tab, true));
+$('hotagain').addEventListener('click', () => wantChart(tab, true));
+$('hotsave').addEventListener('click', () => {
+  const day = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }), l = newList(chartSongs(tab).map(bare), `${CHART[tab].name} ${day}`);
+  redraw();
+  toast(`${l.tracks.length}곡을 '${l.name}'으로 저장했어요.`);
+});
 $('allmix').addEventListener('click', () => startAll('all', true));
 $('forget').addEventListener('click', () => {
   const old = recent, last = opt.last;
