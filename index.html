@@ -1162,7 +1162,7 @@ async function awake() {                                   // 받는 동안 휴�
 addEventListener('beforeunload', e => { if (jobs.some(j => j.state === 'run')) e.preventDefault(); });
 function drawJobs() {
   $('jobbox').hidden = !jobs.length;
-  $('jobtip').hidden = !jobs.some(j => j.state === 'run');
+  $('jobtip').hidden = !jobs.some(j => j.state !== 'fail');
   $('jobs').replaceChildren(...jobs.map(j => {
     const li = el('li', 'job' + (j.state === 'fail' ? ' failed' : '')), m = el('div', 'meta'), bar = el('div', 'gauge');
     bar.append(el('i'));
