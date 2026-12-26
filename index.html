@@ -919,7 +919,9 @@ async function aboutArchive(id, file) {
   const lic = one(m.licenseurl);
   if (!/creativecommons\.org\/(licenses|publicdomain)\//i.test(lic) || m['access-restricted-item'] === 'true') throw new Say('다운로드를 허락한다는 표시가 없는 영상이에요. 이 영상은 저장할 수 없어요.');
   const sec = x => String(x || '').includes(':') ? String(x).split(':').reduce((a, b) => a * 60 + +b, 0) : +x || 0;
-  let list = (j.files || []).filter(f => MEDIA.test(f.name) && f.private !== 'true').map(f => ({ name: f.name, size: +f.size || 0, len: sec(f.length), url: 'https://archive.org/download/' + encodeURIComponent(id) + '/' + f.name.split('/').map(encodeURIComponent).join('/') }));
+  // 아카이브의 일부 서버는 웹앱에서 바로 받을 수 없어, 아카이브가 웹앱용으로 둔 cors 주소를 먼저 쓴다
+  const path = f => encodeURIComponent(id) + '/' + f.name.split('/').map(encodeURIComponent).join('/');
+  let list = (j.files || []).filter(f => MEDIA.test(f.name) && f.private !== 'true').map(f => ({ name: f.name, size: +f.size || 0, len: sec(f.length), url: 'https://cors.archive.org/cors/' + path(f), alt: 'https://archive.org/download/' + path(f) }));
   const rank = f => file && f.name === file ? 0 : /\.mp4$/i.test(f.name) ? 1 : /\.(webm|mov|m4v)$/i.test(f.name) ? 2 : 3;
   list = list.sort((a, b) => rank(a) - rank(b)).slice(0, 60);
   if (!list.length) throw new Say('저장할 수 있는 영상 파일이 없는 주소예요.');
@@ -1020,7 +1022,7 @@ $('dget').addEventListener('click', async () => {
   if (jobs.some(j => j.url === x.url && j.state !== 'fail')) return toast('이미 받고 있어요.');
   const room = await navigator.storage?.estimate?.().catch(() => null);
   if (room?.quota && x.size > room.quota - room.usage) return toast('저장 공간이 부족해요. 안 쓰는 파일을 지우고 다시 해 주세요.');
-  addJob({ kind: 'get', url: x.url, name: x.name, type: x.type, size: x.size, title: $('dname').value.trim() || x.title, by: x.by || '', lic: x.open ? x.lic : '', src: x.src || '', ok: x.open ? 'open' : 'mine', sig: 'url|' + x.url });
+  addJob({ kind: 'get', url: x.url, alt: x.alt, name: x.name, type: x.type, size: x.size, title: $('dname').value.trim() || x.title, by: x.by || '', lic: x.open ? x.lic : '', src: x.src || '', ok: x.open ? 'open' : 'mine', sig: 'url|' + x.url });
   info = null;
   $('durl').value = '';
   dsay('');
@@ -1062,7 +1064,9 @@ async function runJob(j) {
   runJobs();
 }
 async function download(j) {
-  const r = await fetch(j.url, { signal: j.stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+  const ask = u => fetch(u, { signal: j.stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+  let r = await ask(j.url).catch(e => { if (!j.alt || j.stop.signal.aborted) throw e; });
+  if (j.alt && !r?.ok) r = await ask(j.alt);
   if (!r.ok) throw new Say(`파일을 받지 못했어요. (${r.status})`);
   if (TUBE.test(new URL(r.url || j.url).hostname)) throw new Say('유튜브 영상은 저장할 수 없어요.');
   const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), total = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || j.size || 0, parts = [];
