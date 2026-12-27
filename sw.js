@@ -1,5 +1,5 @@
 // 앱 화면만 기기에 저장해 두어 인터넷이 없어도 열리게 한다. 유튜브 쪽 요청은 건드리지 않는다.
-const CACHE = 'only-video-2';
+const CACHE = 'only-video-3';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'lame.js', 'mp3-worker.js'];
 
 self.addEventListener('install', e => {
