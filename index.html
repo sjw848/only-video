@@ -250,6 +250,9 @@ body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 #wtext button{display:block;width:100%;min-height:44px;padding:7px 0;background:none;color:var(--dim);font-size:19px;font-weight:400;line-height:1.45;text-align:start;white-space:normal}
 #wtext button:hover{color:#ffd3dc}
 #wtext button[aria-current]{color:var(--ink);font-weight:700}
+.lyric-empty{color:var(--dim);font-size:13px;line-height:1.65;margin:0 0 14px}
+.lyric-input{width:100%;min-height:112px;padding:11px;border:1px solid var(--line);border-radius:10px;background:#100811;color:var(--ink);resize:vertical;font:inherit;font-size:13px}
+#wtext .lyric-input+button{width:auto;min-height:38px;margin-top:10px;padding:7px 14px;border-radius:9px;background:#8b3458;color:#fff;font-size:13px;font-weight:700}
 
 
 /* 재생 막대 */
@@ -1983,7 +1986,7 @@ function paintBar() {
   $('prev').disabled = !t || playing.tracks.length < 2;
   const tall = matchMedia('(orientation:portrait) and (max-width:900px)').matches;
   lookInside(t);
-  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && words && (playMode === 'music' ? opt.words !== false : !!opt.words), open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
+  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && (playMode === 'music' || (words && !!opt.words)), open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
   $('queue').hidden = !open;
   $('lyric').hidden = !word;
   $('watch').classList.toggle('open', open || word);
@@ -2150,8 +2153,27 @@ function drawWords(t) {
   wfree = 0;
   $('wname').textContent = label(t);
   $('wtext').className = lines.length ? 'timed' : '';
-  if (lines.length) $('wtext').replaceChildren(...lines.map(l => btn('', l.body || '♪', () => { wfree = 0; seekTo(l.at); paintWords(l.at); })));
-  else $('wtext').textContent = text;
+  if (lines.length) {
+    $('wtext').replaceChildren(...lines.map(l => btn('', l.body || '♪', () => { wfree = 0; seekTo(l.at); paintWords(l.at); })));
+  } else if (text.trim()) {
+    $('wtext').textContent = text;
+  } else {
+    const note = el('p', 'lyric-empty', '이 곡의 싱크 가사가 없습니다. 아래에 시간 정보가 포함된 LRC 가사를 붙여 넣으면 재생 위치에 맞춰 현재 가사가 자동으로 강조됩니다.');
+    const input = el('textarea', 'lyric-input');
+    input.rows = 5;
+    input.placeholder = '[00:12.00] 첫 번째 가사\\n[00:16.50] 다음 가사';
+    input.setAttribute('aria-label', '시간 정보가 포함된 LRC 가사');
+    const saveLyrics = btn('', '가사 저장', () => {
+      const value = input.value.trim();
+      if (!value) return;
+      words[t.v] = value;
+      write(WKEY, words);
+      wkey = '';
+      drawWords(t);
+      paintBar();
+    });
+    $('wtext').replaceChildren(note, input, saveLyrics);
+  }
   $('lyric').scrollTop = 0;
   paintWords();
 }
