@@ -2475,7 +2475,7 @@ function paintCloudAccount() {
   $('roomleave').hidden = !cloudRoomId;
   if (!cloudRoomId) cloudStatus('같은 공유 주소를 입력한 기기끼리 보관함을 공유합니다.');
 }
-async function connectRoom(code) {
+async function connectRoom(code, create = false) {
   if (!cloudClient) throw new Error('동기화 서버에 연결하지 못했습니다. 새로고침해 주세요.');
   if (!cloudUser) {
     const { data, error } = await cloudClient.auth.signInAnonymously();
@@ -2484,7 +2484,7 @@ async function connectRoom(code) {
   }
   const normalized = code.trim().toUpperCase();
   if (!/^[A-Z0-9-]{12,40}$/.test(normalized)) throw new Error('공유 주소는 영문 대문자·숫자·하이픈으로 12~40자 입력해 주세요.');
-  const { data, error } = await cloudClient.rpc('join_only_video_room', { p_code: normalized });
+  const { data, error } = await cloudClient.rpc(create ? 'create_only_video_room' : 'join_only_video_room', { p_code: normalized });
   if (error) throw error;
   cloudRoomId = data;
   localStorage.setItem(ROOM_KEY, cloudRoomId);
@@ -2499,7 +2499,7 @@ $('roomcreate').addEventListener('click', async () => {
   $('roomcode').value = code;
   $('roomcreate').disabled = true;
   try {
-    await connectRoom(code);
+    await connectRoom(code, true);
     cloudMessage('새 공유 주소를 만들었습니다. 다른 기기에도 이 주소를 입력하세요.');
   } catch (e) { cloudMessage('연결 실패: ' + (e.message || '다시 시도해 주세요.')); }
   finally { $('roomcreate').disabled = false; }
