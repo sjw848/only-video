@@ -379,11 +379,11 @@ dialog::backdrop{background:#000b}
       <p class="dim" id="dinfo"></p>
       <select id="dpick" aria-label="받을 파일 고르기"></select>
       <p id="dlic"></p>
-      <label id="drule"><input type="checkbox" id="dok"><span>내가 만든 영상이거나, 저장해도 된다고 허락받은 영상이에요.</span></label>
+      
       <div class="row"><button type="button" id="dget">다운로드</button><button type="button" id="dplay">재생</button><button type="button" class="quiet" id="dadd">플레이리스트에 담기</button><a class="btn quiet" id="dsrc" target="_blank" rel="noopener">출처 보기</a></div>
     </div>
   </article>
-  <p class="note">mp4처럼 파일이 바로 열리는 주소, 그리고 다운로드가 허용된 인터넷 아카이브와 위키미디어 영상 주소를 받을 수 있어요. 유튜브 주소는 정보 보기와 재생만 돼요.</p>
+  <p class="note">다운로드 권한이 확인된 인터넷 아카이브·위키미디어 영상만 파일로 저장할 수 있어요. 유튜브와 그 밖의 권한 미확인 사이트는 재생만 제공해요.</p>
   <section id="jobbox" aria-labelledby="jobhead" hidden>
     <h2 id="jobhead">진행 중 <span id="jobcount"></span></h2>
     <p class="note" id="jobtip">다 될 때까지 이 앱을 켜 두세요.</p>
@@ -886,8 +886,8 @@ async function sweep() {
 
 
 /* ---------- 영상 다운과 파일 관리 ---------- */
-// 유튜브는 정보 보기와 재생만 한다. 다운로드는 공개 라이선스가 확인된 영상과
-// 사용자가 직접 만들었거나 허락받았다고 확인한 파일 주소에서만 한다.
+// 기본 원칙: 다운로드 권한을 공식 메타데이터로 확인한 출처만 저장을 허용한다.
+// 유튜브와 그 밖의 권한 미확인 주소는 재생/원본 사이트 열기만 제공한다.
 const SAVED = 'saved', TUBE = /(^|\.)(youtube(-nocookie)?\.com|youtu\.be|googlevideo\.com|ytimg\.com|youtubekids\.com)$/i;
 const MEDIA = /\.(mp3|m4a|aac|wav|ogg|flac|mp4|m4v|mov|webm)$/i;
 const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/flac': 'flac', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
@@ -937,21 +937,11 @@ async function aboutCommons(title) {
   return { kind: 'file', open: true, title: strip(x.ObjectName?.value) || title.replace(/^File:|\.\w+$/g, ''), by: strip(x.Artist?.value).slice(0, 80), lic, src: f.descriptionurl, thumb: f.thumburl, url: f.url, name: decodeURIComponent(new URL(f.url).pathname.split('/').pop()), size: f.size, len: f.duration || 0, type: f.mime };
 }
 async function aboutFile(u) {
-  if (u.protocol === 'http:' && location.protocol === 'https:') u.protocol = 'https:';
-  const stop = new AbortController();
-  let r;
-  try { r = await fetch(u, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
-  catch { const e = new Say('이 사이트는 다른 앱에서 받는 걸 막아 뒀거나 주소가 틀렸어요. 내 영상이라면 새 창에서 직접 저장한 뒤 내 파일 넣기로 넣어 주세요.'); e.link = u.href; throw e; }
-  const end = new URL(r.url || u), type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), size = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0;
-  stop.abort();
-  if (!r.ok) throw new Say(`파일을 찾지 못했어요. 주소를 다시 확인해 주세요. (${r.status})`);
-  if (TUBE.test(end.hostname)) throw new Say('유튜브 영상은 저장할 수 없어요.');
-  if (!/^(audio|video)\//.test(type) && !(/^(application\/(octet-stream|ogg|mp4)|)$/.test(type) && MEDIA.test(end.pathname))) throw new Say('이 주소는 영상 파일이 아니라 사이트 화면이에요. mp4처럼 파일이 바로 열리는 주소를 넣어 주세요.');
-  let name = (MEDIA.test(end.pathname) ? end : u).pathname.split('/').pop();
-  try { name = decodeURIComponent(name); } catch {}
-  if (!MEDIA.test(name)) name = (name || '받은 영상') + '.' + (EXT[type] || (type.startsWith('audio/') ? 'mp3' : 'mp4'));
-  const isVideo = !/^audio\//.test(type) && !/\.(mp3|m4a|aac|wav|flac)$/i.test(name), look = isVideo ? await snap(u.href) : {};
-  return { kind: 'file', open: false, title: name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').normalize('NFC'), name, url: u.href, type, size, len: Number.isFinite(look.len) ? look.len : 0, pic: look.cover, src: u.origin === location.origin ? '' : u.href };
+  // 임의의 외부 사이트는 CORS 응답이나 파일 확장자만으로 다운로드 권한을 판단할 수 없다.
+  // 따라서 기본적으로 권한 미확인(preview)으로 분류하고 원본 사이트 재생만 제공한다.
+  const name = decodeURIComponent(u.pathname.split('/').pop() || '외부 영상');
+  const title = name.replace(/\\.[^.]+$/, '').replace(/[_-]+/g, ' ').normalize('NFC');
+  return { kind: 'preview', open: false, title: title || u.hostname, name, src: u.href, url: u.href };
 }
 function about(text) {
   const u = webUrl(text);
@@ -989,32 +979,37 @@ function drawCard() {
   const pic = picUrl || x.thumb;
   $('dthumb').innerHTML = pic ? '' : svg(D.note);
   $('dthumb').style.backgroundImage = pic ? `url("${pic}")` : '';
-  $('dtitle').hidden = !tube;
+  $('dtitle').hidden = !tube && x.kind !== 'preview';
   $('dtitle').textContent = x.title;
-  $('dname').hidden = tube;
+  $('dname').hidden = tube || !x.open;
   $('dname').value = x.title;
   $('dpick').hidden = !(x.picks?.length > 1);
   $('dpick').replaceChildren(...(x.picks || []).map((f, i) => { const o = el('option', '', f.name + (f.size ? ' · ' + mb(f.size) : '')); o.value = i; return o; }));
-  $('dplay').hidden = !tube;
+  $('dplay').hidden = false;
+  $('dplay').textContent = tube ? '재생' : '원본 사이트에서 재생';
   $('dadd').hidden = !x.track;
-  $('dget').hidden = tube;
-  $('drule').hidden = tube || x.open;
+  $('dget').hidden = !x.open;
+  $('drule').hidden = true;
   $('dok').checked = false;
-  $('dlic').textContent = tube ? '유튜브 영상은 바로 볼 수 있어요. 파일로는 저장할 수 없어요.' : x.open ? '다운로드가 허용된 영상이에요 · ' + x.lic : '';
-  $('dsrc').hidden = !x.open;
-  if (x.open) $('dsrc').href = x.src;
+  $('dlic').textContent = tube ? '유튜브는 공식 플레이어로 재생할 수 있으며 파일 저장은 지원하지 않아요.' : x.open ? '다운로드 권한 확인됨 · ' + x.lic : '다운로드 권한을 확인할 수 없어 재생만 제공해요.';
+  $('dsrc').hidden = !x.src || tube;
+  if (x.src) $('dsrc').href = x.src;
   paintInfo();
 }
 function paintInfo() {
   const x = info;
   $('dinfo').textContent = [x.by, x.name && x.name.split('.').pop().toUpperCase(), x.len > 0 && clock(x.len), x.size && mb(x.size)].filter(Boolean).join(' · ');
-  $('dget').disabled = !x.open && !$('dok').checked;
+  $('dget').disabled = !x || !x.open;
 }
 $('dform').addEventListener('submit', e => { e.preventDefault(); $('durl').blur(); check($('durl').value); });
 $('durl').addEventListener('paste', () => setTimeout(() => { if (webUrl($('durl').value)) check($('durl').value); }));
 $('dok').addEventListener('change', paintInfo);
 $('dpick').addEventListener('change', () => { Object.assign(info, info.picks[$('dpick').value]); paintInfo(); });
-$('dplay').addEventListener('click', () => go(info.hash));
+$('dplay').addEventListener('click', () => {
+  if (!info) return;
+  if (info.kind === 'tube') go(info.hash);
+  else if (info.src) window.open(info.src, '_blank', 'noopener,noreferrer');
+});
 $('dadd').addEventListener('click', () => pickList(info.track));
 $('dget').addEventListener('click', async () => {
   const x = info;
