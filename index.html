@@ -413,6 +413,37 @@ dialog::backdrop{background:#000b}
   #queue,#lyric{border-top:1px solid #f4c6d326}
 }
 
+
+/* ---------- 10-band EQ ---------- */
+#eqpage{max-width:900px;margin:0 auto;padding:24px 20px 130px;color:var(--ink)}
+#eqpage .eqhead{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#eqpage h1{font-size:28px;margin:0}
+.eq-switch{display:flex;align-items:center;gap:10px;color:#00d65b;font-weight:700}
+.eq-switch input{appearance:none;width:62px;height:30px;border:2px solid #555;border-radius:20px;background:#292929;position:relative;cursor:pointer}
+.eq-switch input:checked{border-color:#00d65b;background:#063d20}
+.eq-switch input:before{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#888;top:2px;left:2px;transition:.15s}
+.eq-switch input:checked:before{left:34px;background:#00d65b}
+.eq-tabs{display:flex;gap:12px;border-bottom:1px solid var(--line);margin:24px 0}
+.eq-tabs button{background:none;border:0;border-radius:0;color:var(--dim);padding:14px 18px;font-weight:700}
+.eq-tabs button[aria-selected=true]{color:#00d65b;border-bottom:3px solid #00d65b}
+.eq-graph{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin:32px 0 24px;align-items:stretch}
+.eq-band{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.eq-band output{font-size:11px;color:#00d65b;font-variant-numeric:tabular-nums}
+.eq-band input{writing-mode:vertical-lr;direction:rtl;appearance:slider-vertical;width:26px;height:210px;accent-color:#00d65b;touch-action:pan-y}
+.eq-band small{font-size:11px;color:var(--dim);white-space:nowrap}
+.eq-zero{height:1px;background:#555;grid-column:1/-1;margin-top:-122px;pointer-events:none}
+.eq-actions{display:flex;gap:10px;margin:22px 0 14px}
+.eq-actions button{border-radius:24px;padding:10px 20px}
+.eq-presets{display:grid;gap:2px}
+.eq-presets button{background:none;border:0;border-radius:10px;text-align:left;padding:14px 10px;color:var(--ink);font-size:17px}
+.eq-presets button[aria-pressed=true]{color:#00d65b}
+.eq-presets button:before{content:"";display:inline-block;width:16px;height:16px;border:2px solid #666;border-radius:50%;margin-right:18px;vertical-align:-3px}
+.eq-presets button[aria-pressed=true]:before{border:5px solid #00d65b}
+.eq-note{color:var(--dim);font-size:13px;margin-top:18px}
+.eq-custom{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.eq-custom input{max-width:190px}
+@media(max-width:520px){#eqpage{padding:18px 14px 110px}.eq-graph{gap:2px}.eq-band input{height:190px;width:22px}.eq-band small{font-size:10px}.eq-band output{font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -423,6 +454,7 @@ dialog::backdrop{background:#000b}
   <a href="#hot" data-p="hot"><svg viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 7-8M15 7h6v6"/></svg>인기</a>
   <a href="#down" data-p="down"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>다운</a>
   <a href="#library" data-p="library"><svg viewBox="0 0 24 24"><path d="M4 5v14M9 5v14M13.500 5.500l5.500 13.500"/></svg>보관함</a>
+  <a href="#eq" data-p="eq">♫ 이퀄라이저</a>
   <div id="navlists"></div>
 </nav>
 
@@ -469,6 +501,22 @@ dialog::backdrop{background:#000b}
     <div class="cards" id="cards"></div>
   </section>
   <div id="extra"><button type="button" class="quiet" id="install" hidden>이 기기에 앱으로 설치</button><p class="note" id="tip" hidden></p></div>
+</main>
+
+<main class="page" id="eqpage" hidden aria-label="이퀄라이저">
+  <div class="eqhead"><h1>EQ</h1><label class="eq-switch">ON <input id="eqEnabled" type="checkbox" checked aria-label="이퀄라이저 켜기"></label></div>
+  <div class="eq-tabs"><button type="button" data-eqtab="presets" aria-selected="true">프리셋</button><button type="button" data-eqtab="custom" aria-selected="false">EQ 직접 설정</button></div>
+  <section id="eqPresetPanel">
+    <div class="eq-actions"><button type="button" id="eqPresetMode">프리셋</button><button type="button" id="eqCustomMode" class="quiet">마이 EQ</button></div>
+    <div class="eq-presets" id="eqPresetList"></div>
+    <p class="eq-note">선택한 프리셋은 내 기기에 저장됩니다.</p>
+  </section>
+  <section id="eqCustomPanel" hidden>
+    <div class="eq-graph" id="eqBands"></div>
+    <div class="eq-actions"><button type="button" id="eqSave">마이 EQ 저장</button><button type="button" class="quiet" id="eqReset">초기화</button></div>
+    <p class="eq-note">각 주파수의 음량을 -12dB부터 +12dB까지 조절할 수 있습니다.</p>
+  </section>
+  <p class="eq-note" id="eqStatus" role="status">내 파일 재생에 EQ가 적용됩니다. 유튜브 플레이어의 음향은 변경되지 않습니다.</p>
 </main>
 
 <main class="page" id="hot" hidden>
@@ -1846,6 +1894,78 @@ function paintBar() {
   $('qbtn').setAttribute('aria-expanded', open);
 }
 const media = () => $(current?.video ? 'film' : 'audio');
+
+const EQ_KEY = 'only-video.equalizer.v1';
+const EQ_FREQS = [32,64,125,250,500,1000,2000,4000,8000,16000];
+const EQ_NAMES = ['32','64','125','250','500','1K','2K','4K','8K','16K'];
+const EQ_PRESETS = {
+  '플랫':[0,0,0,0,0,0,0,0,0,0],
+  '저음 강조':[5,4,3,1,0,0,0,1,1,1],
+  '저음 감소':[-5,-4,-3,-1,0,0,0,0,0,0],
+  '깨끗하게':[1,2,2,1,0,1,2,3,2,1],
+  '보컬 강조':[-2,-1,0,2,3,3,2,1,0,-1],
+  '팝':[3,2,0,-1,-2,0,1,2,3,3],
+  '클래식':[3,2,1,0,-1,-1,0,1,2,3],
+  '재즈':[3,2,1,2,-1,-1,0,1,2,3]
+};
+let eqState = (() => { try { return {...{enabled:true, gains:[...EQ_PRESETS['플랫']], preset:'플랫'}, ...JSON.parse(localStorage.getItem(EQ_KEY)||'{}')}; } catch { return {enabled:true,gains:[...EQ_PRESETS['플랫']],preset:'플랫'}; } })();
+let eqContext = null, eqNodes = new WeakMap();
+function saveEq(){ try { localStorage.setItem(EQ_KEY,JSON.stringify(eqState)); } catch {} }
+function eqGraphFor(element){
+  if (!element || !window.AudioContext) return null;
+  let graph = eqNodes.get(element);
+  if (graph) return graph;
+  try {
+    eqContext ||= new AudioContext();
+    const source = eqContext.createMediaElementSource(element);
+    const filters = EQ_FREQS.map((freq,i) => {
+      const f=eqContext.createBiquadFilter(); f.type='peaking'; f.frequency.value=freq; f.Q.value=1.05; f.gain.value=0;
+      return f;
+    });
+    source.connect(filters[0]);
+    for(let i=0;i<filters.length-1;i++) filters[i].connect(filters[i+1]);
+    filters[filters.length-1].connect(eqContext.destination);
+    graph={filters}; eqNodes.set(element,graph); return graph;
+  } catch(e) { $('eqStatus').textContent='이 기기에서는 브라우저 EQ를 사용할 수 없습니다.'; return null; }
+}
+function applyEq(){
+  for(const element of [$('audio'),$('film')]){
+    const graph=eqGraphFor(element);
+    if(!graph) continue;
+    graph.filters.forEach((f,i)=>{ f.gain.setTargetAtTime(eqState.enabled ? eqState.gains[i] : 0, eqContext.currentTime, .025); });
+  }
+  if(eqContext?.state==='suspended' && current?.file) eqContext.resume().catch(()=>{});
+  $('eqEnabled').checked=!!eqState.enabled;
+  $('eqStatus').textContent=eqState.enabled?'내 파일 재생에 EQ가 적용됩니다. 유튜브 플레이어의 음향은 변경되지 않습니다.':'EQ가 꺼져 있습니다.';
+}
+function renderEq(){
+  $('eqBands').replaceChildren(...EQ_NAMES.map((name,i)=>{
+    const wrap=el('label','eq-band'); const out=el('output','',String(eqState.gains[i])); out.id='eqv'+i;
+    const input=el('input'); input.type='range'; input.min='-12'; input.max='12'; input.step='1'; input.value=String(eqState.gains[i]); input.setAttribute('aria-label',name+'Hz');
+    input.addEventListener('input',()=>{eqState.gains[i]=Number(input.value);out.textContent=input.value;eqState.preset='사용자 설정';saveEq();applyEq();drawEqPresets();});
+    wrap.append(out,input,el('small','',name)); return wrap;
+  }));
+  drawEqPresets();
+}
+function drawEqPresets(){
+  $('eqPresetList').replaceChildren(...Object.entries(EQ_PRESETS).map(([name,gains])=>{
+    const b=btn('',name,()=>{eqState.gains=[...gains];eqState.preset=name;saveEq();renderEq();applyEq();});
+    b.setAttribute('aria-pressed',eqState.preset===name);return b;
+  }));
+}
+function setEqTab(tab){
+  const custom=tab==='custom';
+  $('eqPresetPanel').hidden=custom;$('eqCustomPanel').hidden=!custom;
+  document.querySelectorAll('[data-eqtab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.eqtab===tab)));
+}
+document.querySelectorAll('[data-eqtab]').forEach(b=>b.addEventListener('click',()=>setEqTab(b.dataset.eqtab)));
+$('eqEnabled').addEventListener('change',()=>{eqState.enabled=$('eqEnabled').checked;saveEq();applyEq();});
+$('eqPresetMode').addEventListener('click',()=>setEqTab('presets'));
+$('eqCustomMode').addEventListener('click',()=>setEqTab('custom'));
+$('eqSave').addEventListener('click',()=>{eqState.preset='마이 EQ';saveEq();drawEqPresets();$('eqStatus').textContent='마이 EQ 설정을 저장했습니다.';});
+$('eqReset').addEventListener('click',()=>{eqState.gains=[...EQ_PRESETS['플랫']];eqState.preset='플랫';saveEq();renderEq();applyEq();});
+renderEq();
+
 const pl = () => !current?.file && holder?.ready ? holder.player : null;
 let volumeLevel = Math.max(0,Math.min(100,Number(localStorage.getItem('only-video.volume') ?? 80)));
 $('volume').value = String(volumeLevel);
@@ -2293,8 +2413,8 @@ const go = h => { if (location.hash.replace(/^#/, '') === h) route(); else locat
 function show(id) {
   if (id !== 'watch' && !$('panel').hidden && playing) { page = id; stop(); }
   page = id;
-  for (const x of ['home', 'hot', 'library', 'find', 'connect', 'down', 'listpage']) $(x).hidden = x !== id;
-  $('top').hidden = id === 'listpage' || id === 'watch' || id === 'down';
+  for (const x of ['home', 'hot', 'library', 'find', 'connect', 'down', 'listpage', 'eqpage']) $(x).hidden = x !== id;
+  $('top').hidden = id === 'listpage' || id === 'watch' || id === 'down' || id === 'eqpage';
   paintBar();
   redraw();
 }
@@ -2344,6 +2464,7 @@ function route() {
     return searchTube(p.get('find'));
   }
   if (id === 'files' && h !== 'down' && page === 'down') lastPage = 'down';
+  if (h === 'eq') { lastPage = h; show('eqpage'); scrollTo(0, 0); return; }
   if (h === 'down') { lastPage = h; $('link').value = ''; paintGo(); show('down'); return scrollTo(0, 0); }
   if (h === 'connect') { lastPage = h; $('link').value = ''; paintGo(); show('connect'); return scrollTo(0, 0); }
   if (id && CHART[id]) return go(lastPage);           // 순위를 아직 못 받았으면 순위 화면부터 연다
