@@ -2399,7 +2399,7 @@ function queueCloudSave() {
   cloudTimer = setTimeout(() => pushCloudState().catch(e => cloudMessage('동기화에 실패했어요: ' + (e.message || '다시 시도해 주세요.'))), 900);
 }
 async function pushCloudState() {
-  if (!cloudUser || !cloudClient || cloudSyncing) return;
+  if (!cloudUser || !cloudClient) return;
   cloudSyncing = true;
   try {
     const { error } = await cloudClient.from('only_video_library').upsert({
@@ -2511,14 +2511,15 @@ async function initCloud() {
       paintCloudAccount();
       await syncCloudLibrary();
     } else paintCloudAccount();
-    cloudClient.auth.onAuthStateChange(async (_event, session) => {
+    cloudClient.auth.onAuthStateChange((_event, session) => {
       cloudUser = session?.user || null;
       cloudReady = !!cloudUser;
       paintCloudAccount();
       if (cloudUser) {
         $('accountpanel').hidden = false;
-        try { await syncCloudLibrary(); }
-        catch (e) { cloudMessage('로그인은 됐지만 동기화에 실패했어요: ' + (e.message || '설정을 확인해 주세요.')); }
+        setTimeout(() => syncCloudLibrary().catch(e =>
+          cloudMessage('로그인은 됐지만 동기화에 실패했어요: ' + (e.message || '설정을 확인해 주세요.'))
+        ), 0);
       } else {
         cloudMessage('로그아웃됐어요. 이 기기의 로컬 파일과 목록은 유지됩니다.');
       }
