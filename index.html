@@ -2404,9 +2404,9 @@ function queueCloudSave() {
 }
 async function pushCloudState() {
   if (!cloudUser || !cloudClient || !cloudRoomId) return;
-  const { error } = await cloudClient.from('only_video_rooms').upsert({
-    room_id: cloudRoomId, playlists: lists, updated_at: new Date().toISOString()
-  }, { onConflict: 'room_id' });
+  const { error } = await cloudClient.from('only_video_rooms').update({
+    playlists: lists, updated_at: new Date().toISOString()
+  }).eq('room_id', cloudRoomId);
   if (error) throw error;
   cloudStatus('공유 주소 연결됨 · 자동 동기화 중');
 }
