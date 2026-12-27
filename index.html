@@ -498,6 +498,31 @@ body.music-mode #art{border:1px solid #ffd0da55;border-radius:22px;box-shadow:0 
 body.music-mode #lyric{background:linear-gradient(180deg,#3a1730ef,#190c1cf5);border-left:1px solid #ffd0da30}
 body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #ff668b88}
 
+/* 음악 모드 전용 재생 화면 */
+#musicview{width:min(100%,620px);min-height:100%;padding:30px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;background:radial-gradient(ellipse at 50% 28%,#a43d6644,transparent 58%)}
+#musicview[hidden]{display:none!important}
+.music-disc{width:min(54vh,54vw,360px);aspect-ratio:1;padding:12px;border-radius:28px;background:linear-gradient(145deg,#ffffff25,#ffffff05);box-shadow:0 24px 70px #0009;border:1px solid #ffd0da30}
+#musiccover{width:100%;height:100%;border-radius:20px;background:#3a1528 center/cover;box-shadow:inset 0 0 0 1px #ffffff18}
+.music-eyebrow{margin-top:8px;color:#f0a9c0;font-size:11px;font-weight:700;letter-spacing:.24em}
+#musictitle{max-width:100%;font-size:clamp(21px,3vw,30px);line-height:1.25}
+#musicartist{color:#d7a9b8;font-size:15px}
+.music-wave{height:38px;display:flex;align-items:center;justify-content:center;gap:5px;margin:10px 0}
+.music-wave i{display:block;width:4px;height:9px;border-radius:5px;background:#ed8bab;animation:musicbeat .85s ease-in-out infinite alternate}
+.music-wave i:nth-child(3n){animation-delay:-.5s}.music-wave i:nth-child(2n){animation-delay:-.25s}.music-wave i:nth-child(4n){animation-delay:-.7s}
+@keyframes musicbeat{to{height:34px;opacity:.45}}
+.music-hint{max-width:340px;color:#cfa9b6;font-size:12px}
+#watch.music-player{grid-template-columns:minmax(0,1fr) 352px}
+#watch.music-player .stage{background:radial-gradient(ellipse at 50% 40%,#54203966,transparent 65%),linear-gradient(160deg,#1b0916,#09060b)}
+#watch.music-player #screen{position:fixed!important;left:-4px!important;top:0!important;width:2px!important;height:2px!important;max-width:2px!important;opacity:.01!important;overflow:hidden!important;pointer-events:none!important}
+#watch.music-player #screen iframe{width:2px!important;height:2px!important}
+#watch.music-player #musicview{display:flex}
+@media(max-width:760px){
+ #watch.music-player{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(180px,34vh)}
+ #watch.music-player>.stage{grid-column:1;grid-row:1;padding:18px 12px}
+ #watch.music-player>#lyric{grid-column:1;grid-row:2;width:100%;max-height:34vh;border-top:1px solid #ffd0da30}
+ #watch.music-player .music-disc{width:min(36vh,58vw,260px);padding:9px}
+ #watch.music-player .music-hint{display:none}
+}
 </style>
 </head>
 <body>
@@ -687,6 +712,14 @@ body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #
 <main id="watch" aria-label="재생 화면" hidden>
   <div class="stage">
     <div class="screen" id="screen"></div>
+    <section id="musicview" hidden aria-label="음악 재생 화면">
+      <div class="music-disc"><div id="musiccover"></div></div>
+      <p class="music-eyebrow">NOW PLAYING</p>
+      <h2 id="musictitle"></h2>
+      <p id="musicartist"></p>
+      <div class="music-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="music-hint">가사와 재생 컨트롤은 오른쪽 패널과 아래 재생 막대에서 이용할 수 있어요.</p>
+    </section>
     <video id="film" playsinline preload="auto" hidden></video>
     <div id="art" hidden></div>
     <audio id="audio" preload="auto"></audio>
@@ -1922,6 +1955,7 @@ function paintBar() {
   document.body.classList.toggle('small', on && page !== 'watch');
   document.body.classList.toggle('sound', on && !!current.file && !current.video);
   document.body.classList.toggle('music-mode', playMode === 'music');
+  syncMusicView();
   for (const id of ['mode-nav', 'mode-player']) {
     const b = $(id);
     b.textContent = playMode === 'music' ? '음악 모드' : '영상 모드';
@@ -2146,6 +2180,7 @@ function switchPlayMode() {
   playMode = playMode === 'video' ? 'music' : 'video';
   if (playMode === 'music') opt.words = true;
   write('only-video.mode', playMode);
+  syncMusicView();
   paintBar();
 }
 for (const id of ['mode-nav', 'mode-player']) $(id).addEventListener('click', switchPlayMode);
@@ -2215,7 +2250,21 @@ function stop() {
   document.title = '영상만';
   if (page === 'watch') go(lastPage); else { paintBar(); redraw(); }
 }
-function view(what) { for (const id of ['screen', 'film', 'art', 'panel']) $(id).hidden = id !== what; }
+function view(what) {
+  for (const id of ['screen', 'film', 'art', 'panel']) $(id).hidden = id !== what;
+  syncMusicView();
+}
+function syncMusicView() {
+  const music = playMode === 'music' && page === 'watch' && !!current && !current.file && $('panel').hidden;
+  $('musicview').hidden = !music;
+  if (music) {
+    const t = track();
+    cover($('musiccover'), t);
+    $('musictitle').textContent = t ? label(t) : '재생 중';
+    $('musicartist').textContent = t?.by || playing?.name || 'YouTube';
+  }
+  $('watch').classList.toggle('music-player', music);
+}
 function panel(title, text, { link = false, again = '다시 듣기', redo = null } = {}) {
   if (page !== 'watch') { stop(); toast(title); return; }
   clear();
