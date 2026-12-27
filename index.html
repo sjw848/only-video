@@ -469,12 +469,24 @@ dialog::backdrop{background:#000b}
 #eqpage #eqReset{background:var(--seat);color:var(--ink);border:1px solid var(--line)}
 @media(prefers-reduced-transparency:reduce){#eqpage .eq-graph-card{backdrop-filter:none}}
 
+/* 영상/음악 모드: 기존 영상 화면은 유지하고 음악 모드에만 별도 분위기를 적용 */
+.brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mode-switch{flex:none;min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:#ffffff0c;color:var(--ink);font-size:12px;font-weight:700;white-space:nowrap}
+.mode-switch[aria-pressed=true]{background:#e0183c24;border-color:#e86a83;color:#ffd1dc}
+#mode-player{align-self:center}
+body.music-mode #watch{background:radial-gradient(ellipse at 50% 35%,#552033 0%,#260a14 58%,#10070c 100%)}
+body.music-mode #watch .stage{background:linear-gradient(145deg,#3b1424aa,#160912cc)}
+body.music-mode #art{border:1px solid #ffd0da38;border-radius:22px;box-shadow:0 24px 80px #0009}
+body.music-mode #lyric{background:linear-gradient(180deg,#32101feF,#190811f5);border-left:1px solid #ffd0da30}
+body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #ff668b66}
+@media(max-width:900px){#mode-player{padding:5px 7px;font-size:11px}.brand{gap:5px}}
+
 </style>
 </head>
 <body>
 
 <nav id="nav" aria-label="메뉴">
-  <div class="brand"><i></i>영상만</div>
+  <div class="brand"><i></i>영상만 <button type="button" class="mode-switch" id="mode-nav" aria-label="재생 모드 전환" aria-pressed="false">영상 모드</button></div>
   <a href="#" data-p="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>홈</a>
   <a href="#hot" data-p="hot"><svg viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 7-8M15 7h6v6"/></svg>인기</a>
   <a href="#down" data-p="down"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>다운</a>
@@ -698,6 +710,7 @@ dialog::backdrop{background:#000b}
     <button type="button" class="icon" id="loop"><svg viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/><path id="one" d="M11 10.500l1.500-1v5"/></svg></button>
   </div>
   <div class="side">
+    <button type="button" class="mode-switch" id="mode-player" aria-label="재생 모드 전환" aria-pressed="false">영상 모드</button>
     <label class="volume-control" title="소리 크기"><span aria-hidden="true">🔊</span><input type="range" id="volume" min="0" max="100" value="80" aria-label="소리 크기" title="소리 크기"></label>
     <button type="button" class="icon" id="like"></button>
     <button type="button" class="icon" id="dots" aria-label="더 보기" title="더 보기"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/></svg></button>
@@ -738,6 +751,7 @@ let lists = loadLists();                                   // [{id, name, tracks
 let recent = read(REC, []);                                // 최근 들은 노래. n은 들은 횟수
 if (!Array.isArray(recent)) recent = [];
 const opt = { shuffle: false, repeat: 'all', open: null, ...read(SET, {}) };
+let playMode = read('only-video.mode', 'video') === 'music' ? 'music' : 'video';
 let cloudClient = null, cloudUser = null, cloudTimer = null, cloudSyncing = false, cloudReady = false;
 const save = () => {
   if (!write(KEY, lists)) toast('이 브라우저에 저장하지 못했어요. 창을 닫으면 목록이 사라져요.');
@@ -1890,6 +1904,13 @@ function paintBar() {
   document.body.classList.toggle('watching', page === 'watch');
   document.body.classList.toggle('small', on && page !== 'watch');
   document.body.classList.toggle('sound', on && !!current.file && !current.video);
+  document.body.classList.toggle('music-mode', playMode === 'music');
+  for (const id of ['mode-nav', 'mode-player']) {
+    const b = $(id);
+    b.textContent = playMode === 'music' ? '음악 모드' : '영상 모드';
+    b.setAttribute('aria-pressed', String(playMode === 'music'));
+    b.title = playMode === 'music' ? '음악 모드 사용 중 · 눌러서 영상 모드' : '영상 모드 사용 중 · 눌러서 음악 모드';
+  }
   if (!on) return;
   const tools = ['play', 'like', 'dots', 'mix', 'loop', 'prev', 'next', 'qbtn'];
   tools.forEach(id => { $(id).disabled = !t; });
@@ -1911,7 +1932,7 @@ function paintBar() {
   $('prev').disabled = !t || playing.tracks.length < 2;
   const tall = matchMedia('(orientation:portrait) and (max-width:900px)').matches;
   lookInside(t);
-  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && words && !!opt.words, open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
+  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && words && (playMode === 'music' ? opt.words !== false : !!opt.words), open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
   $('queue').hidden = !open;
   $('lyric').hidden = !word;
   $('watch').classList.toggle('open', open || word);
@@ -2104,6 +2125,13 @@ $('lbtn').addEventListener('click', () => {
   saveOpt();
   paintBar();
 });
+function switchPlayMode() {
+  playMode = playMode === 'video' ? 'music' : 'video';
+  if (playMode === 'music') opt.words = true;
+  write('only-video.mode', playMode);
+  paintBar();
+}
+for (const id of ['mode-nav', 'mode-player']) $(id).addEventListener('click', switchPlayMode);
 
 /* ---------- 이어 듣기 기억 ---------- */
 const deepHash = () => playing.one ? 'v=' + anchor + (playing.tracks[0].short ? '&s=1' : '') : playing.mix ? mixHash(playing.mix, anchor) : `play=${playing.id}&v=${anchor}`;
