@@ -25,8 +25,8 @@ public class MainActivity extends Activity {
     private static final int REQUEST_FILE_CHOOSER = 9101;
     private static final int REQUEST_BACKUP_CREATE = 9102;
     private ValueCallback<Uri[]> fileChooserCallback;
-    private OutputStream backupOutput;
-    private String backupWriteError;
+    private volatile OutputStream backupOutput;
+    private volatile String backupWriteError;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -89,6 +89,8 @@ public class MainActivity extends Activity {
                 return true;
             } catch (Exception error) {
                 backupWriteError = error.getMessage();
+                try { backupOutput.close(); } catch (Exception ignored) {}
+                backupOutput = null;
                 return false;
             }
         }
