@@ -217,9 +217,7 @@ li.drag{position:relative;z-index:1;background:#4a1c2b;border-radius:6px}
 #watch{position:fixed;z-index:4;inset:0 0 calc(var(--bar) + var(--safe)) 0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) auto;background:#000}
 .stage{display:grid;place-items:center;overflow:hidden;container-type:size}
 .screen{width:min(100cqw,calc(100cqh*var(--ratio)));aspect-ratio:var(--ratio);background:#000}
-.screen{position:relative;min-width:1px;min-height:1px;overflow:hidden}
-.screen>div{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
-.screen iframe{display:block;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;border:0}
+.screen iframe{display:block;width:100%;height:100%;border:0}
 #film{width:100cqw;height:100cqh;object-fit:contain;background:#000}
 #art{display:grid;place-items:center;width:min(78cqh,78cqw,520px);aspect-ratio:1;border-radius:6px;background:var(--seat) center/cover;color:var(--dim)}
 #art svg{width:34%;height:34%;stroke-width:1.2}
@@ -962,8 +960,8 @@ const CHART = {
   weekly: { name: '이번 주 인기', note: '이번 주 대한민국에서 많이 본 뮤직비디오 순위예요.', list: 'PL4fGSI1pDJn5S09aId3dUGp40ygUqmPGc' },
   live: { name: '라이브', note: '이번 주 대한민국에서 많이 본 라이브 영상 순위예요.', list: 'PL4fGSI1pDJn6MANUMcMrfYVsDupx00ya1' }
 };
-const CKEY = 'only-video.charts.zipfix', FRESH = 3 * 36e5;
-let charts = read(CKEY, {}), chartTimer, tab = 'hot', loading = null, chartError = '';
+const CKEY = 'only-video.charts', FRESH = 3 * 36e5;
+let charts = read(CKEY, {}), chartTimer, tab = 'hot', loading = null, chartError = '';   // {daily: {at, tracks}}
 if (!charts || typeof charts !== 'object' || Array.isArray(charts)) charts = {};
 const keepCharts = () => { clearTimeout(chartTimer); chartTimer = setTimeout(() => write(CKEY, charts), 400); };
 const chartAll = () => Object.values(charts).flatMap(c => c?.tracks || []);
@@ -975,30 +973,17 @@ function chartSongs(id) {
   const week = new Set(charts.weekly.tracks.map(t => t.v));
   return charts.daily.tracks.filter(t => !week.has(t.v));
 }
-// ZIP에서 정상 동작하던 방식대로 화면 안의 플레이어를 사용해 순위별 재생목록을 읽는다.
+// 플레이어에 재생목록을 걸기만 하고 틀지는 않은 채 곡 번호를 받는다. 듣던 노래는 그대로 나온다
 async function fetchChart(id) {
   const YT = await loadApi(), box = document.createElement('div');
   $('loader').replaceChildren(box);
   let player;
   try {
     await new Promise((ok, no) => {
-      let settled = false;
-      const timer = setTimeout(() => finish(no, new Error('YouTube 플레이어 준비 시간 초과')), 12000);
-      const finish = (fn, value) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn(value);
-      };
+      const timer = setTimeout(no, 12000);
       const vars = { playsinline: 1, rel: 0 };
-      if (onWeb) vars.origin = location.origin;
-      player = new YT.Player(box, {
-        width: '100%', height: '100%', playerVars: vars,
-        events: {
-          onReady: () => finish(ok),
-          onError: e => finish(no, new Error('YouTube 재생목록 오류: ' + e.data))
-        }
-      });
+      if (onWeb) { vars.origin = location.origin; vars.widget_referrer = location.href.split('#')[0]; }
+      player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); ok(); } } });
     });
     player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
     let got = null;
@@ -1006,7 +991,7 @@ async function fetchChart(id) {
       await new Promise(ok => setTimeout(ok, 100));
       got = player.getPlaylist?.();
     }
-    if (!got?.length) throw new Error('재생목록에서 곡 목록을 받지 못했습니다: ' + id);
+    if (!got?.length) throw new Error(id);
     charts[id] = { at: Date.now(), tracks: [...new Set(got)].map(asTrack) };
     askAll(charts[id].tracks);
     keepCharts();
@@ -1015,6 +1000,7 @@ async function fetchChart(id) {
     $('loader').replaceChildren();
   }
 }
+// 한 플레이어에 목록을 두 번 걸면 두 번째가 안 바뀌어서, 순위마다 플레이어를 새로 만든다
 async function fetchCharts(ids) { for (const id of ids) await fetchChart(id); }
 function wantChart(id, force) {
   const ids = need(id).filter(k => force || !charts[k] || Date.now() - charts[k].at > FRESH);
@@ -2526,75 +2512,21 @@ async function build({ videoId, start = 0, quiet = false }, ready) {
   clear();
   const mine = turn;
   let YT;
-  try {
-    YT = await loadApi();
-  } catch {
-    if (mine === turn) panel(
-      onWeb ? '유튜브에 연결하지 못했어요' : '웹 주소에서 열어 주세요',
-      onWeb ? '유튜브 플레이어를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.' : '파일 미리보기나 앱 내부 미리보기에서는 유튜브가 재생되지 않을 수 있습니다. HTTPS 웹 주소로 열어 주세요.',
-      { link: true, again: '다시 시도' }
-    );
-    return;
-  }
+  try { YT = await loadApi(); }
+  catch { if (mine === turn) panel(...(onWeb ? ['유튜브에 연결하지 못했어요', '인터넷 연결을 확인하고 다시 눌러 주세요.'] : ['여기서는 영상을 틀 수 없어요', '미리보기나 파일로 열면 유튜브가 막힐 수 있어요. 웹 주소에 올려서 열어 주세요.']), { link: true, again: '다시 시도' }); return; }
   if (mine !== turn) return;
-
-  const box = document.createElement('div');
-  const me = holder = { ready: false, quiet, timer: null };
+  const box = document.createElement('div'), me = holder = { ready: false, quiet };
   $('screen').append(box);
-
-  const failToStart = () => {
-    if (holder !== me || me.ready) return;
-    try { me.player?.destroy(); } catch {}
-    holder = null;
-    panel(
-      '영상 플레이어를 시작하지 못했어요',
-      '유튜브 플레이어가 제한 시간 안에 준비되지 않았습니다. 인터넷 연결을 확인하거나 유튜브에서 직접 열어 주세요.',
-      { link: true, again: '다시 시도' }
-    );
-  };
-
   const vars = { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, start };
-  if (onWeb) {
-    vars.origin = location.origin;
-    vars.widget_referrer = location.href.split('#')[0];
-  }
-
-  try {
-    me.timer = setTimeout(failToStart, 18000);
-    me.player = new YT.Player(box, {
-      width: '100%',
-      height: '100%',
-      ...(videoId && { videoId }),
-      playerVars: vars,
-      events: {
-        onReady: () => {
-          if (holder !== me) return;
-          me.ready = true;
-          clearTimeout(me.timer);
-          try {
-            const frame = me.player.getIframe();
-            frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-            me.player.setVolume(volumeLevel);
-          } catch {}
-          ready(me);
-        },
-        onStateChange: e => {
-          if (holder === me && !me.quiet && !current?.file) onState(e.data);
-        },
-        onError: e => {
-          if (holder !== me || current?.file) return;
-          clearTimeout(me.timer);
-          onError(e.data);
-        }
-      }
-    });
-  } catch {
-    clearTimeout(me.timer);
-    if (holder === me) {
-      holder = null;
-      panel('영상 플레이어를 만들지 못했어요', '앱을 새로고침한 뒤 다시 시도해 주세요.', { link: true, again: '다시 시도' });
+  if (onWeb) vars.origin = location.origin;
+  me.player = new YT.Player(box, {
+    width: '100%', height: '100%', ...(videoId && { videoId }), playerVars: vars,
+    events: {
+      onReady: () => { me.ready = true; try { const frame = me.player.getIframe(); frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); me.player.setVolume(volumeLevel); } catch {} if (holder === me) ready(me); },
+      onStateChange: e => { if (holder === me && !me.quiet && !current.file) onState(e.data); },
+      onError: e => { if (holder === me && !current.file && (!me.quiet || e.data === 153)) onError(e.data); }
     }
-  }
+  });
 }
 
 /* ---------- 유튜브 믹스와 재생목록 ---------- */
