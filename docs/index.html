@@ -1571,11 +1571,32 @@ async function exportBackup() {
       media
     };
     const file = new Blob([JSON.stringify(backup)], { type: 'application/json' });
-    const url = URL.createObjectURL(file), a = document.createElement('a');
-    a.href = url;
-    a.download = 'only-video-backup-' + new Date().toISOString().slice(0, 10) + '.onlyvideo';
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const filename = 'only-video-backup-' + new Date().toISOString().slice(0, 10) + '.onlyvideo';
+    if (window.OnlyVideoNative?.beginBackupSave && window.OnlyVideoNative?.writeBackupChunk) {
+      const selected = await new Promise(resolve => {
+        window.__onlyVideoBackupPickerResult = resolve;
+        window.OnlyVideoNative.beginBackupSave(filename);
+      });
+      if (!selected) { backupStatus('백업 저장을 취소했어요.'); return; }
+      const bytes = new Uint8Array(await file.arrayBuffer()), chunkSize = 192 * 1024;
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        let binary = '';
+        const end = Math.min(bytes.length, offset + chunkSize);
+        for (let i = offset; i < end; i++) binary += String.fromCharCode(bytes[i]);
+        if (!window.OnlyVideoNative.writeBackupChunk(btoa(binary))) throw new Error('백업 파일을 기기에 기록하지 못했어요.');
+        backupStatus(`백업 파일 저장 중… ${Math.round(end / bytes.length * 100)}%`);
+      }
+      const saved = await new Promise(resolve => {
+        window.__onlyVideoBackupFinished = resolve;
+        window.OnlyVideoNative.finishBackupSave();
+      });
+      if (!saved) throw new Error('백업 파일 저장을 완료하지 못했어요.');
+    } else {
+      const url = URL.createObjectURL(file), a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
     backupStatus(`백업 완료: 내 파일 ${media.length}개와 보관함 정보를 저장했습니다.`);
   } catch (error) {
     backupStatus(error?.message || '백업을 만들지 못했어요.', true);
