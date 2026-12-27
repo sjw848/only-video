@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'docs/**'
       - '.github/workflows/android-apk.yml'
 permissions:
   contents: read
@@ -27,4 +28,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-# Trigger a fresh build for the merged background-media implementation.
+# Build the Android wrapper when either native code or its bundled web app changes.
