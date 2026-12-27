@@ -100,7 +100,11 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         boolean preserve = BackgroundWebViewHolder.shouldPreserve();
-        if (webView != null) webView.removeJavascriptInterface("OnlyVideoNative");
+        // Keep the native media-control bridge attached while the WebView is retained.
+        // Removing it here prevents notification/lock-screen actions from reaching JS.
+        if (!preserve && webView != null) {
+            webView.removeJavascriptInterface("OnlyVideoNative");
+        }
         BackgroundWebViewHolder.release(this, preserve);
         super.onDestroy();
     }
