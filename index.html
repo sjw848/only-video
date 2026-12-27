@@ -527,6 +527,44 @@ body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #
  #watch.music-player .music-disc{width:min(36vh,58vw,260px);padding:9px}
  #watch.music-player .music-hint{display:none}
 }
+
+/* 삼성 인터넷용 데스크톱 레이아웃: 재생 방식이나 브라우저 UA는 변경하지 않음 */
+body.samsung-desktop{--side:248px}
+body.samsung-desktop #nav{position:fixed!important;inset:0 auto calc(var(--bar) + var(--safe)) 0!important;width:var(--side)!important;display:flex!important;padding:22px 12px!important;border-right:1px solid var(--line)!important;border-bottom:0!important;overflow-y:auto!important}
+body.samsung-desktop #top{margin-left:var(--side)!important;padding:22px 32px 6px!important}
+body.samsung-desktop .page{margin-left:var(--side)!important;padding:22px 32px calc(48px + var(--bar) + var(--safe))!important}
+body.samsung-desktop #offline{margin-left:calc(var(--side) + 32px)!important}
+body.samsung-desktop #ylist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}
+body.samsung-desktop #watch{grid-template-columns:minmax(0,1fr) minmax(260px,340px)!important;grid-template-rows:minmax(0,1fr)!important}
+body.samsung-desktop #watch>.stage{grid-column:1!important;grid-row:1!important}
+body.samsung-desktop #watch>#queue{grid-column:2!important;grid-row:1!important;display:block!important;max-height:100%;overflow:auto}
+body.samsung-desktop #watch>#lyric{grid-column:2!important;grid-row:1!important;width:auto!important;max-height:100%!important;overflow:auto}
+body.samsung-desktop #accountbar{gap:10px}
+body.samsung-desktop #samsungdesktop{border:1px solid #ffb3c166;background:#7d2338;color:#fff}
+#samsungdesktop[aria-pressed="true"]::before{content:"✓";font-weight:700}
+@media(max-width:900px){
+  body.samsung-desktop #nav{width:210px!important}
+  body.samsung-desktop{--side:210px}
+  body.samsung-desktop #top{padding:18px 18px 6px!important}
+  body.samsung-desktop .page{padding:18px 18px calc(48px + var(--bar) + var(--safe))!important}
+  body.samsung-desktop #offline{margin-left:calc(var(--side) + 18px)!important;margin-right:18px!important}
+  body.samsung-desktop #watch{grid-template-columns:minmax(0,1fr) 250px!important}
+}
+@media(max-width:600px){
+  body.samsung-desktop #nav{width:178px!important;padding:14px 8px!important}
+  body.samsung-desktop{--side:178px}
+  body.samsung-desktop #nav .brand{font-size:18px;margin-inline:4px}
+  body.samsung-desktop #nav a{gap:7px;padding-inline:8px;font-size:13px}
+  body.samsung-desktop #top{padding:12px 10px 6px!important}
+  body.samsung-desktop .page{padding:14px 10px calc(48px + var(--bar) + var(--safe))!important}
+  body.samsung-desktop #offline{margin-left:calc(var(--side) + 10px)!important;margin-right:10px!important}
+  body.samsung-desktop #watch{grid-template-columns:minmax(0,1fr) 190px!important}
+  body.samsung-desktop #watch.music-player{grid-template-columns:minmax(0,1fr) 190px!important;grid-template-rows:minmax(0,1fr)!important}
+  body.samsung-desktop #watch.music-player>#lyric{grid-column:2!important;grid-row:1!important;width:auto!important;max-height:100%!important}
+  body.samsung-desktop #watch .music-disc{width:min(24vw,180px)}
+  body.samsung-desktop #accountstate{display:none}
+  body.samsung-desktop #ylist{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -550,6 +588,7 @@ body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #
   <div id="accountbar">
     <button type="button" class="quiet" id="accounttoggle">공유 주소 동기화</button>
     <span id="accountstate">같은 공유 주소를 입력한 기기끼리 보관함을 공유합니다.</span>
+    <button type="button" class="quiet" id="samsungdesktop" aria-pressed="false" title="삼성 인터넷에서 넓은 화면 배치를 사용합니다. 백그라운드 재생 설정은 아닙니다.">데스크톱 보기</button>
   </div>
   <section id="accountpanel" hidden aria-label="공유 주소 및 클라우드 동기화">
     <h2>기기 공유 주소</h2>
@@ -3098,6 +3137,25 @@ async function initCloud() {
   }
 }
 $('local').hidden = onWeb;
+
+// Samsung Internet에서 사용할 수 있는 앱 내부 데스크톱 레이아웃 전환.
+// 실제 브라우저의 데스크톱 사이트 UA 변경이나 백그라운드 재생을 켜는 기능은 아님.
+const desktopButton = $('samsungdesktop');
+const DESKTOP_LAYOUT_KEY = 'only-video.samsung-desktop-layout';
+const applyDesktopLayout = enabled => {
+  document.body.classList.toggle('samsung-desktop', enabled);
+  desktopButton.setAttribute('aria-pressed', String(enabled));
+  desktopButton.textContent = enabled ? '모바일 보기' : '데스크톱 보기';
+};
+let desktopLayout = false;
+try { desktopLayout = localStorage.getItem(DESKTOP_LAYOUT_KEY) === '1'; } catch {}
+applyDesktopLayout(desktopLayout);
+desktopButton.addEventListener('click', () => {
+  desktopLayout = !document.body.classList.contains('samsung-desktop');
+  applyDesktopLayout(desktopLayout);
+  try { localStorage.setItem(DESKTOP_LAYOUT_KEY, desktopLayout ? '1' : '0'); } catch {}
+});
+
 route();
 sweep().catch(() => {});
 initCloud();
