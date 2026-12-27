@@ -330,11 +330,8 @@ dialog::backdrop{background:#000b}
   #watch .stage::before{
     content:"ONLY VIDEO  /  NOW PLAYING";
     position:absolute;top:22px;left:30px;
-    display:block;width:max-content;max-width:none;
-    white-space:nowrap;overflow:visible;
     color:#e9b9c5;font-size:11px;font-weight:700;
-    letter-spacing:.16em;line-height:1.2;opacity:.72;
-    pointer-events:none;z-index:2;
+    letter-spacing:.19em;opacity:.72;
   }
   #watch .screen{
     overflow:hidden;border:1px solid #f4c6d31f;border-radius:12px;
@@ -467,7 +464,7 @@ dialog::backdrop{background:#000b}
   <header style="margin-top:36px"><h2 id="allt"></h2><button type="button" class="quiet" id="allmix">섞어서 재생</button></header>
   <p class="dim" id="allnone">플레이리스트에 담거나 좋아요를 누른 노래가 여기에 모여요.</p>
   <ol id="all"></ol>
-  <div class="row" style="margin-top:28px"><button type="button" class="quiet" id="forget">최근 들은 기록 지우기</button></div>
+  <div class="row" style="margin-top:28px"><button type="button" class="quiet" id="kopen"></button><button type="button" class="quiet" id="forget">최근 들은 기록 지우기</button></div>
 </main>
 
 <main class="page" id="down" hidden>
@@ -1481,7 +1478,7 @@ $('kcopy').addEventListener('click', () => navigator.clipboard?.writeText($('kho
 $('kopen').addEventListener('click', () => go('connect'));
 paintKey();
 
-/* ---------- 알림과 메뉴 ---------- *//* ---------- 알림과 메뉴 ---------- */
+/* ---------- 알림과 메뉴 ---------- */
 let toastTimer, undoFn;
 function toast(text, undo) {
   clearTimeout(toastTimer);
