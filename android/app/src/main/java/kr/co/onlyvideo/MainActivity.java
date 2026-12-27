@@ -52,6 +52,9 @@ public class MainActivity extends Activity {
             intent.putExtra("duration", duration);
             intent.putExtra("position", position);
             if (active) {
+                // Mark the WebView for retention immediately. Do not wait for the
+                // service's onStartCommand: Activity.onDestroy can run first.
+                BackgroundWebViewHolder.setActivePlayback(true);
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
                 else startService(intent);
             } else {
