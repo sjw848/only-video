@@ -816,7 +816,8 @@ function setPlayMode(mode){
 $('videoMode').addEventListener('click',()=>setPlayMode('video'));
 $('musicMode').addEventListener('click',()=>setPlayMode('music'));
 $('toVideoMode').addEventListener('click',()=>setPlayMode('video'));
-setPlayMode(playMode);
+$('videoMode').setAttribute('aria-pressed',String(playMode==='video'));
+$('musicMode').setAttribute('aria-pressed',String(playMode==='music'));
 
 let cloudClient = null, cloudUser = null, cloudTimer = null, cloudSyncing = false, cloudReady = false;
 const save = () => {
