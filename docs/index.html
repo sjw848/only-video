@@ -251,6 +251,7 @@ dialog::backdrop{background:#000b}
 #items small{margin-left:auto}
 #menux{width:100%;margin-top:12px}
 
+.backup-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.backup-tools button{min-height:42px}.backup-note{margin-top:8px;color:var(--dim);font-size:14px}
 @media (max-width:900px){
   :root{--side:0px;--tabs:58px}
   body.on{--bar:66px}
@@ -364,6 +365,8 @@ dialog::backdrop{background:#000b}
   <p class="dim" id="allnone">플레이리스트에 담거나 좋아요를 누른 노래가 여기에 모여요.</p>
   <ol id="all"></ol>
   <div class="row" style="margin-top:28px"><button type="button" class="quiet" id="kopen"></button><button type="button" class="quiet" id="forget">최근 들은 기록 지우기</button></div>
+  <section class="backup-tools" aria-label="보관함 백업"><button type="button" class="quiet" id="backupExport">보관함 전체 백업</button><button type="button" class="quiet" id="backupImport">백업 복원</button><input type="file" id="backupFile" accept=".onlyvideo,.json,application/json" hidden></section>
+  <p class="backup-note" id="backupMsg" role="status">내 파일과 앨범 그림, 플레이리스트, 좋아요, 최근 기록을 한 파일로 보관합니다. YouTube 영상 자체와 검색 API 키는 백업에서 제외됩니다.</p>
 </main>
 
 <main class="page" id="down" hidden>
@@ -1513,6 +1516,120 @@ function drawHome() {
   $('cards').replaceChildren(...lists.map(listCard));
   drawResume();
 }
+/* ---------- 전체 보관함 백업 / 복원 ---------- */
+const BACKUP_FORMAT = 'only-video-backup', BACKUP_VERSION = 1;
+const BACKUP_LIMIT = 150 * 1024 * 1024;
+function backupStatus(message, error = false) {
+  $('backupMsg').textContent = message;
+  $('backupMsg').style.color = error ? '#ffb3c1' : 'var(--dim)';
+}
+function blobDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error('파일을 읽지 못했어요.'));
+    reader.readAsDataURL(blob);
+  });
+}
+function dataUrlBlob(value) {
+  if (typeof value !== 'string' || !/^data:[^;,]*;base64,/.test(value)) throw new Error('백업 파일의 미디어 데이터가 올바르지 않아요.');
+  const comma = value.indexOf(','), mime = value.slice(5, value.indexOf(';')) || 'application/octet-stream';
+  const raw = atob(value.slice(comma + 1)), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+async function readBackupMedia() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('songs', 'readonly'), store = tx.objectStore('songs');
+    const keys = store.getAllKeys(), values = store.getAll();
+    tx.oncomplete = () => resolve(keys.result.map((key, i) => ({ key, value: values.result[i] })));
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error('내 파일 목록을 읽지 못했어요.'));
+  });
+}
+async function exportBackup() {
+  const button = $('backupExport');
+  button.disabled = true;
+  backupStatus('보관함과 내 파일을 확인하는 중…');
+  try {
+    const entries = await readBackupMedia();
+    const total = entries.reduce((sum, x) => sum + (x.value?.blob?.size || 0) + (x.value?.cover?.size || 0), 0);
+    if (total > BACKUP_LIMIT) throw new Error('백업 안정성을 위해 내 파일과 앨범 그림 합계가 150MB 이하일 때 전체 백업을 지원합니다. 큰 파일은 파일별 저장 기능을 이용해 주세요.');
+    const media = [];
+    for (let i = 0; i < entries.length; i++) {
+      const { key, value } = entries[i];
+      if (!value?.blob) continue;
+      media.push({ key: String(key), blob: await blobDataUrl(value.blob), cover: value.cover instanceof Blob ? await blobDataUrl(value.cover) : null, at: Number(value.at) || 0 });
+      backupStatus(`내 파일 백업 중… ${i + 1}/${entries.length}`);
+    }
+    const backup = {
+      format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: new Date().toISOString(),
+      localStorage: {
+        lists: localStorage.getItem(KEY), settings: localStorage.getItem(SET), recent: localStorage.getItem(REC),
+        charts: localStorage.getItem('only-video.charts'), search: localStorage.getItem('only-video.search')
+      },
+      media
+    };
+    const file = new Blob([JSON.stringify(backup)], { type: 'application/json' });
+    const url = URL.createObjectURL(file), a = document.createElement('a');
+    a.href = url;
+    a.download = 'only-video-backup-' + new Date().toISOString().slice(0, 10) + '.onlyvideo';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    backupStatus(`백업 완료: 내 파일 ${media.length}개와 보관함 정보를 저장했습니다.`);
+  } catch (error) {
+    backupStatus(error?.message || '백업을 만들지 못했어요.', true);
+  } finally { button.disabled = false; }
+}
+async function restoreBackup(file) {
+  if (!file) return;
+  const button = $('backupImport');
+  button.disabled = true;
+  backupStatus('백업 파일을 확인하는 중…');
+  try {
+    if (file.size > BACKUP_LIMIT * 1.8) throw new Error('백업 파일이 너무 커요. 150MB 이하의 백업 파일을 선택해 주세요.');
+    const backup = JSON.parse(await file.text());
+    if (backup?.format !== BACKUP_FORMAT || backup?.version !== BACKUP_VERSION || !Array.isArray(backup.media) || !backup.localStorage) throw new Error('영상만 앱에서 만든 백업 파일이 아니거나 버전이 맞지 않아요.');
+    const decoded = [];
+    let total = 0;
+    for (let i = 0; i < backup.media.length; i++) {
+      const item = backup.media[i], blob = dataUrlBlob(item.blob), cover = item.cover ? dataUrlBlob(item.cover) : null;
+      total += blob.size + (cover?.size || 0);
+      if (total > BACKUP_LIMIT) throw new Error('복원할 내 파일의 합계가 150MB를 넘어요.');
+      decoded.push({ key: item.key, value: { blob, cover, at: Number(item.at) || 0 } });
+      backupStatus(`백업 파일 읽는 중… ${i + 1}/${backup.media.length}`);
+    }
+    if (!confirm('현재 보관함과 내 파일을 백업 내용으로 교체할까요? 기존 데이터는 복원 후 사라집니다.')) return;
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('songs', 'readwrite'), store = tx.objectStore('songs');
+      store.clear();
+      for (const item of decoded) store.put(item.value, item.key);
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('내 파일을 복원하지 못했어요.'));
+    });
+    const saved = backup.localStorage;
+    for (const [key, value] of [
+      [KEY, saved.lists], [SET, saved.settings], [REC, saved.recent],
+      ['only-video.charts', saved.charts], ['only-video.search', saved.search]
+    ]) {
+      if (typeof value === 'string') localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+    }
+    backupStatus(`복원 완료: 내 파일 ${decoded.length}개와 보관함 정보를 복원했습니다. 화면을 새로고침합니다.`);
+    setTimeout(() => location.reload(), 700);
+  } catch (error) {
+    backupStatus(error?.message || '백업을 복원하지 못했어요.', true);
+  } finally {
+    button.disabled = false;
+    $('backupFile').value = '';
+  }
+}
+$('backupExport').addEventListener('click', exportBackup);
+$('backupImport').addEventListener('click', () => $('backupFile').click());
+$('backupFile').addEventListener('change', event => restoreBackup(event.target.files?.[0]));
+
+/* ---------- 보관함 ---------- */
 function drawLibrary() {
   const all = allSongs();
   $('libcards').replaceChildren(...lists.map(listCard));
