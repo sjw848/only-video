@@ -2112,8 +2112,10 @@ $('form').addEventListener('submit', e => {
   if (!text) { $('msg').textContent = '유튜브 링크를 붙여넣거나 노래 이름을 적어 주세요.'; $('link').focus(); return; }
   if (webUrl(text) && !TUBE.test(webUrl(text).hostname)) { $('link').value = ''; return openDown(text); }
   if (/^https?:/i.test(text)) { $('msg').textContent = '유튜브 영상 링크가 아니에요. 영상 주소를 다시 복사해 주세요.'; return; }
-  if (ykey) { $('link').blur(); return go(findHash(text)); }
-  $('found').querySelector('.song')?.click();
+  // 검색어를 입력했을 때 저장된 첫 번째 곡을 자동 재생하지 않는다.
+  // 검색 결과 화면으로 이동해 내 보관함 결과와 유튜브 검색/연결 안내를 보여 준다.
+  $('link').blur();
+  return go(findHash(text));
 });
 const paintGo = () => { const q = $('link').value.trim(); $('form').querySelector('button').textContent = ykey && q && !/^https?:|youtu\.?be/i.test(q) ? '찾기' : '재생'; };
 $('link').addEventListener('input', () => {
