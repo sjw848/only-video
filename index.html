@@ -1455,18 +1455,26 @@ async function searchTube(q, more) {
 }
 function drawHunt(q) {
   const mine = hunt.q === q && !!q;
-  $('ygo').hidden = !ykey || (mine && (huntBusy || hunt.tracks.length > 0));
-  $('ygo').textContent = mine && huntMsg ? '다시 찾기' : `유튜브에서 '${q}' 찾기`;
-  $('ylink').hidden = !!ykey;
-  $('ylink').textContent = '유튜브 검색 기능 연결하기';
+  $('ygo').hidden = !q || (ykey && mine && (huntBusy || hunt.tracks.length > 0));
+  $('ygo').textContent = ykey ? (mine && huntMsg ? '다시 찾기' : `유튜브에서 '${q}' 찾기`) : '유튜브에서 검색하기';
+  $('ylink').hidden = true;
   $('yhead').textContent = mine && hunt.tracks.length ? '유튜브 검색 결과' : '유튜브에서 찾기';
-  $('ymsg').textContent = mine ? (ykey ? huntMsg : '관련 영상 목록을 앱 안에 표시하려면 YouTube 검색 연결이 한 번 필요해요.') : '';
+  $('ymsg').textContent = mine ? (ykey ? huntMsg : '검색 결과를 유튜브에서 바로 확인할 수 있어요. 별도 연결이나 API 키가 필요하지 않습니다.') : '';
   $('ylist').hidden = !mine;
   $('ymore').hidden = !mine || !hunt.next || !hunt.tracks.length;
   $('ymore').disabled = huntBusy;
   $('ylist').replaceChildren(...(mine ? hunt.tracks : []).map(t => songRow(t, () => go('play=search&v=' + t.v), () => songMenu(t))));
 }
-$('ygo').addEventListener('click', () => go(findHash($('link').value.trim())));
+$('ygo').addEventListener('click', () => {
+  const q = $('link').value.trim();
+  if (!q) return;
+  if (!ykey) {
+    const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  go(findHash(q));
+});
 $('ylink').addEventListener('click', () => go('connect'));
 $('ymore').addEventListener('click', () => searchTube(hunt.q, true));
 // 연결 화면
