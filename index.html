@@ -67,6 +67,12 @@ body.small .page{padding-bottom:calc(270px + var(--bar) + var(--safe))}
 #form{max-width:1080px}
 #link{flex:1 1 260px;min-height:52px;padding:0 16px}
 #form button{min-height:52px;min-width:66px}
+#accountbar{max-width:1080px;margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#accountstate{font-size:14px;color:var(--dim)}
+#accountpanel{max-width:1080px;margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--glass)}
+#accountpanel form{margin-top:10px}
+#accountemail{flex:1 1 220px;min-height:46px;padding:0 12px}
+#accountmsg{margin-top:10px;color:#ffb3c1;font-size:14px}
 #msg{margin-top:8px;color:#ff9db2;font-weight:600}
 #msg:empty,.status:empty{display:none}
 .note{margin-top:10px;font-size:14px;color:var(--dim)}
@@ -324,6 +330,21 @@ dialog::backdrop{background:#000b}
     <button type="submit">재생</button>
   </form>
   <p id="msg" role="alert"></p>
+  <div id="accountbar">
+    <button type="button" class="quiet" id="accounttoggle">계정 로그인 / 동기화</button>
+    <span id="accountstate">로그인하면 기기 간 보관함을 동기화할 수 있어요.</span>
+  </div>
+  <section id="accountpanel" hidden aria-label="계정 및 클라우드 동기화">
+    <h2>Only Video 계정</h2>
+    <p class="note">이메일로 로그인 링크를 보내 드립니다. 같은 이메일로 로그인한 기기끼리 플레이리스트와 업로드한 파일을 동기화합니다.</p>
+    <form id="accountform">
+      <label for="accountemail">이메일 주소</label>
+      <input id="accountemail" type="email" autocomplete="email" required placeholder="name@example.com">
+      <button type="submit" id="accountsend">로그인 링크 보내기</button>
+    </form>
+    <p id="accountmsg" role="status"></p>
+    <div class="row"><button type="button" class="quiet" id="accountsync">지금 동기화</button><button type="button" class="quiet" id="accountsignout" hidden>로그아웃</button></div>
+  </section>
   <p class="note" id="local" hidden>지금은 미리보기나 파일로 열려 있어서 유튜브 영상이 나오지 않을 수 있어요. 웹 주소에 올려서 열어 주세요.</p>
 </header>
 
@@ -534,7 +555,11 @@ let lists = loadLists();                                   // [{id, name, tracks
 let recent = read(REC, []);                                // 최근 들은 노래. n은 들은 횟수
 if (!Array.isArray(recent)) recent = [];
 const opt = { shuffle: false, repeat: 'all', open: null, ...read(SET, {}) };
-const save = () => { if (!write(KEY, lists)) toast('이 브라우저에 저장하지 못했어요. 창을 닫으면 목록이 사라져요.'); };
+let cloudClient = null, cloudUser = null, cloudTimer = null, cloudSyncing = false, cloudReady = false;
+const save = () => {
+  if (!write(KEY, lists)) toast('이 브라우저에 저장하지 못했어요. 창을 닫으면 목록이 사라져요.');
+  queueCloudSave();
+};
 const saveOpt = () => write(SET, opt);
 const LIKES = 'likes';
 const allSongs = () => [...new Map(lists.flatMap(l => l.tracks).map(t => [t.v, t])).values()];
@@ -1096,6 +1121,7 @@ async function store(blob, j, video, pic) {
   if (!l) lists.push(l = { id: SAVED, name: '받은 파일', tracks: [] });
   l.tracks.push(t);
   save();
+  uploadCloudFile(t).catch(e => console.warn('클라우드 파일 업로드 실패:', e));
   drawNav();
   if (playing === l) { drawQueue(); paintBar(); }
   return t;
@@ -2360,9 +2386,153 @@ addEventListener('storage', e => {
 for (const k of ['online', 'offline']) addEventListener(k, () => { redraw(); drawQueue(); if (k === 'online' && page === 'hot') wantChart(tab); });
 addEventListener('hashchange', route);
 matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintBar);
+
+/* ---------- Supabase 계정 및 기기 간 동기화 ---------- */
+const SUPABASE_URL = 'https://sxasdncjugawzdkimicw.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_DPb4vE4RHEkiBZCNte2ONQ_ZvraXpoM';
+const CLOUD_BUCKET = 'only-video-files';
+function cloudStatus(message) { $('accountstate').textContent = message; }
+function cloudMessage(message) { $('accountmsg').textContent = message; }
+function queueCloudSave() {
+  if (!cloudUser || !cloudClient || !cloudReady) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => pushCloudState().catch(e => cloudMessage('동기화에 실패했어요: ' + (e.message || '다시 시도해 주세요.'))), 900);
+}
+async function pushCloudState() {
+  if (!cloudUser || !cloudClient || cloudSyncing) return;
+  cloudSyncing = true;
+  try {
+    const { error } = await cloudClient.from('only_video_library').upsert({
+      user_id: cloudUser.id, playlists: lists, updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (error) throw error;
+    cloudStatus('로그인됨 · 동기화 완료');
+  } finally { cloudSyncing = false; }
+}
+async function uploadCloudFile(track) {
+  if (!cloudUser || !cloudClient || !cloudReady || !track?.file) return;
+  const local = await songs('readonly', store => store.get(track.v));
+  if (!local?.blob) return;
+  const path = track.cloudPath || cloudUser.id + '/' + track.v;
+  const { error } = await cloudClient.storage.from(CLOUD_BUCKET).upload(path, local.blob, {
+    upsert: true, contentType: track.type || local.blob.type || 'application/octet-stream'
+  });
+  if (error) throw error;
+  track.cloudPath = path;
+  save();
+}
+async function downloadCloudFiles() {
+  for (const track of allSongs().filter(t => t.file && t.cloudPath)) {
+    const local = await songs('readonly', store => store.get(track.v));
+    if (local?.blob) continue;
+    const { data, error } = await cloudClient.storage.from(CLOUD_BUCKET).download(track.cloudPath);
+    if (error) { console.warn('파일 다운로드 실패:', track.v, error); continue; }
+    await songs('readwrite', store => store.put({ blob: data, cover: null, at: track.on || Date.now() }, track.v));
+  }
+}
+async function syncCloudLibrary() {
+  if (!cloudUser || !cloudClient || cloudSyncing) return;
+  cloudSyncing = true;
+  cloudMessage('클라우드 보관함을 불러오는 중…');
+  try {
+    const { data, error } = await cloudClient.from('only_video_library')
+      .select('playlists').eq('user_id', cloudUser.id).maybeSingle();
+    if (error) throw error;
+    if (data?.playlists && Array.isArray(data.playlists)) {
+      const merged = new Map(lists.map(list => [list.id, { ...list, tracks: [...list.tracks] }]));
+      for (const remote of data.playlists) {
+        if (!remote?.id || !Array.isArray(remote.tracks)) continue;
+        const local = merged.get(remote.id);
+        if (!local) merged.set(remote.id, remote);
+        else {
+          const tracks = new Map(local.tracks.map(t => [t.v, t]));
+          for (const track of remote.tracks) if (track?.v && !tracks.has(track.v)) tracks.set(track.v, track);
+          merged.set(remote.id, { ...local, name: remote.name || local.name, tracks: [...tracks.values()] });
+        }
+      }
+      lists = [...merged.values()];
+      write(KEY, lists);
+      redraw();
+      drawNav();
+      await downloadCloudFiles();
+      await uploadLocalCloudFiles();
+      await pushCloudState();
+      cloudMessage('동기화가 완료됐어요. 이 기기에서도 보관함을 사용할 수 있어요.');
+    } else {
+      await uploadLocalCloudFiles();
+      await pushCloudState();
+      cloudMessage('이 계정의 클라우드 보관함을 만들었어요.');
+    }
+  } finally { cloudSyncing = false; }
+}
+async function uploadLocalCloudFiles() {
+  for (const track of allSongs().filter(t => t.file && !t.cloudPath)) {
+    await uploadCloudFile(track);
+  }
+}
+function paintCloudAccount() {
+  const signedIn = !!cloudUser;
+  $('accounttoggle').textContent = signedIn ? '계정 관리' : '계정 로그인 / 동기화';
+  $('accountstate').textContent = signedIn ? (cloudUser.email + ' · 클라우드 동기화 사용 중') : '로그인하면 기기 간 보관함을 동기화할 수 있어요.';
+  $('accountsignout').hidden = !signedIn;
+  $('accountsync').hidden = !signedIn;
+}
+$('accounttoggle').addEventListener('click', () => { $('accountpanel').hidden = !$('accountpanel').hidden; });
+$('accountform').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!cloudClient) return cloudMessage('인증 모듈을 아직 불러오지 못했어요. 페이지를 새로고침해 주세요.');
+  const email = $('accountemail').value.trim();
+  $('accountsend').disabled = true;
+  cloudMessage('로그인 링크를 보내는 중…');
+  try {
+    const { error } = await cloudClient.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: location.origin + location.pathname }
+    });
+    if (error) throw error;
+    cloudMessage('인증 링크를 이메일로 보냈어요. 받은 편지함에서 링크를 눌러 로그인해 주세요.');
+  } catch (error) { cloudMessage('로그인 링크 발송 실패: ' + (error.message || '이메일 설정을 확인해 주세요.')); }
+  finally { $('accountsend').disabled = false; }
+});
+$('accountsync').addEventListener('click', () => syncCloudLibrary().catch(e => cloudMessage('동기화 실패: ' + (e.message || '잠시 후 다시 시도해 주세요.'))));
+$('accountsignout').addEventListener('click', async () => {
+  const { error } = await cloudClient.auth.signOut();
+  if (error) cloudMessage('로그아웃하지 못했어요: ' + error.message);
+});
+async function initCloud() {
+  try {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    cloudClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const { data, error } = await cloudClient.auth.getSession();
+    if (error) throw error;
+    cloudUser = data.session?.user || null;
+    if (cloudUser) {
+      cloudReady = true;
+      paintCloudAccount();
+      await syncCloudLibrary();
+    } else paintCloudAccount();
+    cloudClient.auth.onAuthStateChange(async (_event, session) => {
+      cloudUser = session?.user || null;
+      cloudReady = !!cloudUser;
+      paintCloudAccount();
+      if (cloudUser) {
+        $('accountpanel').hidden = false;
+        try { await syncCloudLibrary(); }
+        catch (e) { cloudMessage('로그인은 됐지만 동기화에 실패했어요: ' + (e.message || '설정을 확인해 주세요.')); }
+      } else {
+        cloudMessage('로그아웃됐어요. 이 기기의 로컬 파일과 목록은 유지됩니다.');
+      }
+    });
+  } catch (error) {
+    cloudStatus('클라우드 연결 준비 중 오류가 발생했어요.');
+    cloudMessage('Supabase 연결 오류: ' + (error.message || '네트워크를 확인해 주세요.'));
+  }
+}
+
 $('local').hidden = onWeb;
 route();
 sweep().catch(() => {});
+initCloud();
 
 }
 </script>
