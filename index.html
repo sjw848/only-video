@@ -957,9 +957,9 @@ function addForm(form, box, msg, getList, after) {
 /* ---------- 유튜브 인기 음악 순위 ---------- */
 // 유튜브가 공식으로 올리는 대한민국 순위 재생목록. 번호는 music.youtube.com/charts 에서 확인했다
 const CHART = {
-  hot: { name: '급상승', note: '오늘 순위에는 올랐는데 이번 주 TOP 100에는 아직 없는, 지금 막 뜨는 음악 영상이에요. 숫자는 오늘 순위예요.', from: ['daily', 'weekly'] },
-  daily: { name: '오늘의 인기', note: '오늘 대한민국에서 많이 본 음악 영상 순위예요. 매일 바뀌어요.', list: 'PL4fGSI1pDJn6Q7vxp4-2ETPMtSuAPuZ8Y' },
-  weekly: { name: '이번 주 인기', note: '이번 주 대한민국에서 많이 본 뮤직비디오 순위예요.', list: 'PL4fGSI1pDJn5S09aId3dUGp40ygUqmPGc' },
+  hot: { name: '인기곡', note: '대한민국 인기곡 Top 100 재생목록이에요. YouTube Music의 공식 차트 재생목록을 불러옵니다.', from: ['daily'] },
+  daily: { name: '인기곡', note: '대한민국 인기곡 Top 100 재생목록이에요.', list: 'PL4fGSI1pDJn6jXS_Tv_N9B8Z0HTRVJE0m', internal: true },
+  weekly: { name: '이번 주 인기 뮤직비디오', note: '이번 주 대한민국에서 많이 본 뮤직비디오 순위예요.', list: 'PL4fGSI1pDJn5S09aId3dUGp40ygUqmPGc' },
   live: { name: '라이브', note: '이번 주 대한민국에서 많이 본 라이브 영상 순위예요.', list: 'PL4fGSI1pDJn6MANUMcMrfYVsDupx00ya1' }
 };
 const CKEY = 'only-video.charts', FRESH = 3 * 36e5;
@@ -970,10 +970,8 @@ const chartAll = () => Object.values(charts).flatMap(c => c?.tracks || []);
 const need = id => CHART[id].from || [id];
 const chartAt = id => Math.min(...need(id).map(k => charts[k]?.at || 0));
 function chartSongs(id) {
-  if (id !== 'hot') return charts[id]?.tracks || [];
-  if (!charts.daily || !charts.weekly) return [];
-  const week = new Set(charts.weekly.tracks.map(t => t.v));
-  return charts.daily.tracks.filter(t => !week.has(t.v));
+  if (id === 'hot') return charts.daily?.tracks || [];
+  return charts[id]?.tracks || [];
 }
 // 플레이어에 재생목록을 걸기만 하고 틀지는 않은 채 곡 번호를 받는다. 듣던 노래는 그대로 나온다
 async function fetchChart(id) {
@@ -1032,7 +1030,7 @@ function wantChart(id, force) {
 }
 function drawHot() {
   const list = chartSongs(tab), at = chartAt(tab), day = new Map((charts.daily?.tracks || []).map((t, i) => [t.v, i + 1]));
-  $('chips').replaceChildren(...Object.entries(CHART).map(([k, c]) => { const b = btn('', c.name, () => go(k === 'hot' ? 'hot' : 'hot=' + k)); b.setAttribute('aria-pressed', k === tab); return b; }));
+  $('chips').replaceChildren(...Object.entries(CHART).filter(([, c]) => !c.internal).map(([k, c]) => { const b = btn('', c.name, () => go(k === 'hot' ? 'hot' : 'hot=' + k)); b.setAttribute('aria-pressed', k === tab); return b; }));
   $('hotnote').textContent = CHART[tab].note + (at ? ` ${new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 가져왔어요.` : '');
   $('loading').hidden = !loading;
   $('hotacts').hidden = !list.length;
