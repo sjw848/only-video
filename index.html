@@ -1042,6 +1042,28 @@ function drawHot() {
     li.prepend(el('span', 'rank', tab === 'hot' ? day.get(t.v) : i + 1));
     return li;
   }));
+  // YouTube IFrame API에서 재생목록 항목을 읽지 못한 경우에도 공식 플레이어로 목록을 볼 수 있게 한다.
+  if (!list.length && chartError && tab === 'hot') {
+    const li = document.createElement('li');
+    li.className = 'chart-embed-fallback';
+    const frame = document.createElement('iframe');
+    frame.title = 'YouTube 인기 음악 재생목록';
+    frame.src = 'https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(CHART.daily.list);
+    frame.loading = 'lazy';
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    frame.allowFullscreen = true;
+    frame.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#111;';
+    li.append(frame);
+    const link = document.createElement('a');
+    link.href = 'https://www.youtube.com/playlist?list=' + encodeURIComponent(CHART.daily.list);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'YouTube에서 인기곡 전체 목록 열기';
+    link.style.cssText = 'display:inline-block;margin:12px 0;';
+    li.append(link);
+    $('chart').append(li);
+  }
 }
 
 /* ---------- mp3 파일 ---------- */
