@@ -469,52 +469,6 @@ dialog::backdrop{background:#000b}
 #eqpage #eqReset{background:var(--seat);color:var(--ink);border:1px solid var(--line)}
 @media(prefers-reduced-transparency:reduce){#eqpage .eq-graph-card{backdrop-filter:none}}
 
-
-/* ---------- Separate video / music experience ---------- */
-.mode-choice{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 26px}
-.mode-choice button{min-width:150px;justify-content:center;border-radius:14px;padding:13px 20px}
-.mode-choice button[aria-pressed=true]{background:var(--red);box-shadow:0 8px 24px #e0183c35}
-.mode-choice button[aria-pressed=false]{background:var(--seat);border:1px solid var(--line);color:var(--ink)}
-#musicView{position:relative;isolation:isolate;width:100%;height:100%;min-height:500px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;overflow:hidden;padding:42px 24px;background:radial-gradient(ellipse at 50% 18%,#a13b6250,transparent 48%),radial-gradient(ellipse at 15% 85%,#4b286d65,transparent 45%),linear-gradient(145deg,#160b21,#25102b 48%,#100b1b)}
-#musicView:before,#musicView:after{content:"";position:absolute;z-index:-1;border-radius:50%;filter:blur(65px);pointer-events:none}
-#musicView:before{width:280px;height:280px;left:-100px;top:10%;background:#a02e5b55}
-#musicView:after{width:330px;height:330px;right:-120px;bottom:-5%;background:#5a3a9a55}
-.music-topline{position:absolute;top:22px;left:26px;right:26px;display:flex;justify-content:space-between;align-items:center;color:#e8d9efaa;font-size:11px;letter-spacing:.18em}
-.music-cover{width:min(48vw,38vh,310px);aspect-ratio:1;border-radius:20px;background:#ffffff12 center/cover;box-shadow:0 22px 70px #05020b99,0 0 0 1px #ffffff24;overflow:hidden;display:grid;place-items:center}
-.music-cover svg{width:30%;height:30%;color:#e7c5db}
-.music-track{text-align:center;width:min(100%,520px)}
-.music-track h2{font-size:clamp(22px,4vw,32px);letter-spacing:-.04em;margin-bottom:5px}
-.music-track p{color:#d4b9d9;font-size:14px}
-.music-hint{color:#e2cde8a8;font-size:12px;text-align:center}
-#lyric.music-lyrics{background:linear-gradient(180deg,#24122df5,#160d20f7);border-left:1px solid #ffffff18}
-#lyric.music-lyrics h2{font-size:18px;color:#f7eafa}
-#lyric.music-lyrics #wname{color:#c8afd2}
-#lyric.music-lyrics #wtext{font-size:18px;line-height:2.05;text-align:center;padding:12px 0 35%}
-#lyric.music-lyrics #wtext button{font-size:18px;text-align:center;color:#b9a6c4;padding:9px 2px}
-#lyric.music-lyrics #wtext button[aria-current]{color:#fff;font-size:21px;text-shadow:0 0 22px #e5a9f5}
-#lyric.music-lyrics .lyric-empty{color:#c8afd2;text-align:center;line-height:1.8;padding:24px 8px}
-#lyricEdit{width:min(560px,calc(100vw - 24px));padding:22px;border:1px solid #ffffff22;border-radius:18px;background:#21122b;color:#fff}
-#lyricEdit h2{font-size:20px;margin-bottom:8px}
-#lyricEdit p{color:#d0bdd8;font-size:13px;margin-bottom:12px}
-#lyricInput{width:100%;min-height:220px;padding:12px;background:#ffffff10;border:1px solid #ffffff25;color:#fff;resize:vertical}
-#lyricEdit .row{justify-content:flex-end;margin-top:12px}
-body.music-mode #watch{grid-template-columns:minmax(0,1fr) 360px;background:#100b19}
-body.music-mode #watch .stage{padding:0;background:#100b19}
-body.music-mode #watch #queue{display:none!important}
-body.music-mode #watch #lyric{display:block!important}
-body.music-mode #nav{display:none}
-body.music-mode #watch #screen,body.music-mode #watch #film,body.music-mode #watch #art{display:none!important}
-body.music-mode #lyric{scrollbar-width:thin;scrollbar-color:#76517f transparent}
-@media(max-width:900px){
- body.music-mode #watch{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,42dvh)}
- body.music-mode #watch .stage{grid-row:1}
- body.music-mode #watch #lyric{width:100%;max-height:42dvh;border-top:1px solid #ffffff18;border-left:0;padding:16px 22px 30px}
- body.music-mode #musicView{min-height:0;padding:52px 18px 22px;gap:14px}
- body.music-mode .music-cover{width:min(42vw,24vh,220px);border-radius:16px}
- body.music-mode #lyric.music-lyrics #wtext{padding-bottom:20px}
-}
-@media(max-width:480px){.mode-choice{display:grid;grid-template-columns:1fr 1fr}.mode-choice button{min-width:0;padding:12px 10px;font-size:14px}}
-
 </style>
 </head>
 <body>
@@ -561,10 +515,6 @@ body.music-mode #lyric{scrollbar-width:thin;scrollbar-color:#76517f transparent}
   <section id="welcome">
     <h1>듣고 싶은 것만 모아 두세요</h1>
     <p>위 칸에 유튜브 링크를 붙여넣으면 댓글과 추천 목록 없이 영상만 나와요. 플레이리스트를 만들어 노래 링크나 내 mp3, 영상 파일을 담으면 이어서 나와요.</p>
-    <div class="mode-choice" aria-label="사용 모드">
-      <button type="button" id="videoMode" aria-pressed="true">▶ 영상 보기</button>
-      <button type="button" id="musicMode" aria-pressed="false">♫ 음악 듣기</button>
-    </div>
     <div class="row"><button type="button" class="mklist">플레이리스트 만들기</button><button type="button" class="quiet pickfile">내 파일 넣기</button></div>
   </section>
   <button type="button" id="resume" hidden></button>
@@ -707,12 +657,6 @@ body.music-mode #lyric{scrollbar-width:thin;scrollbar-color:#76517f transparent}
 
 <main id="watch" aria-label="재생 화면" hidden>
   <div class="stage">
-      <section id="musicView" hidden aria-label="음악 재생 화면">
-        <div class="music-topline"><span>ONLY VIDEO · MUSIC</span><button type="button" class="quiet" id="toVideoMode">영상 모드</button></div>
-        <div class="music-cover" id="musicCover"></div>
-        <div class="music-track"><h2 id="musicTitle">재생 대기 중</h2><p id="musicArtist">음악 모드</p></div>
-        <p class="music-hint">가사와 함께 음악을 감상하세요</p>
-      </section>
     <div class="screen" id="screen"></div>
     <video id="film" playsinline preload="auto" hidden></video>
     <div id="art" hidden></div>
@@ -740,7 +684,6 @@ body.music-mode #lyric{scrollbar-width:thin;scrollbar-color:#76517f transparent}
     <h2>가사</h2>
     <p id="wname"></p>
     <div id="wtext"></div>
-    <button type="button" class="quiet" id="editLyrics">가사 직접 등록</button>
   </aside>
 </main>
 
@@ -769,12 +712,6 @@ body.music-mode #lyric{scrollbar-width:thin;scrollbar-color:#76517f transparent}
 <input type="file" id="files" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.mp4,.m4v,.mov,.webm" multiple hidden>
 <div id="drop" hidden>여기에 놓으면 담겨요</div>
 <dialog id="menu" aria-labelledby="menut"><h2 id="menut"></h2><div id="items"></div><button type="button" class="quiet" id="menux">닫기</button></dialog>
-<dialog id="lyricEdit" aria-labelledby="lyricEditTitle">
-  <h2 id="lyricEditTitle">가사 등록</h2>
-  <p>가사를 직접 입력하세요. 시간 태그가 있는 LRC 형식은 재생 위치에 맞춰 강조됩니다.</p>
-  <textarea id="lyricInput" placeholder="가사를 입력하거나 LRC 형식으로 붙여넣으세요.&#10;[00:12.00] 첫 번째 가사"></textarea>
-  <div class="row"><button type="button" class="quiet" id="cancelLyrics">취소</button><button type="button" id="saveLyrics">저장</button></div>
-</dialog>
 
 <script>
 {
@@ -801,24 +738,6 @@ let lists = loadLists();                                   // [{id, name, tracks
 let recent = read(REC, []);                                // 최근 들은 노래. n은 들은 횟수
 if (!Array.isArray(recent)) recent = [];
 const opt = { shuffle: false, repeat: 'all', open: null, ...read(SET, {}) };
-
-let playMode = read('only-video.play-mode','video') === 'music' ? 'music' : 'video';
-function setPlayMode(mode){
-  playMode = mode === 'music' ? 'music' : 'video';
-  write('only-video.play-mode',playMode);
-  $('videoMode').setAttribute('aria-pressed',String(playMode==='video'));
-  $('musicMode').setAttribute('aria-pressed',String(playMode==='music'));
-  if(current?.file && !current.video && page==='watch'){
-    view(playMode==='music'?'musicView':'art');
-    paintBar();
-  }
-}
-$('videoMode').addEventListener('click',()=>setPlayMode('video'));
-$('musicMode').addEventListener('click',()=>setPlayMode('music'));
-$('toVideoMode').addEventListener('click',()=>setPlayMode('video'));
-$('videoMode').setAttribute('aria-pressed',String(playMode==='video'));
-$('musicMode').setAttribute('aria-pressed',String(playMode==='music'));
-
 let cloudClient = null, cloudUser = null, cloudTimer = null, cloudSyncing = false, cloudReady = false;
 const save = () => {
   if (!write(KEY, lists)) toast('이 브라우저에 저장하지 못했어요. 창을 닫으면 목록이 사라져요.');
@@ -1971,15 +1890,6 @@ function paintBar() {
   document.body.classList.toggle('watching', page === 'watch');
   document.body.classList.toggle('small', on && page !== 'watch');
   document.body.classList.toggle('sound', on && !!current.file && !current.video);
-  const musicFile = on && !!current.file && !current.video && playMode === 'music';
-  document.body.classList.toggle('music-mode',musicFile);
-  $('lyric').classList.toggle('music-lyrics',musicFile);
-  if(musicFile){
-    const t=track();
-    $('musicTitle').textContent=t?label(t):'알 수 없는 곡';
-    $('musicArtist').textContent=t?.by||playing?.name||'내 음악';
-    cover($('musicCover'),t);
-  }
   if (!on) return;
   const tools = ['play', 'like', 'dots', 'mix', 'loop', 'prev', 'next', 'qbtn'];
   tools.forEach(id => { $(id).disabled = !t; });
@@ -2001,8 +1911,7 @@ function paintBar() {
   $('prev').disabled = !t || playing.tracks.length < 2;
   const tall = matchMedia('(orientation:portrait) and (max-width:900px)').matches;
   lookInside(t);
-  const musicFile = !!t && !!current?.file && !current.video && playMode === 'music';
-  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && ((words && !!opt.words) || musicFile), open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
+  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && words && !!opt.words, open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
   $('queue').hidden = !open;
   $('lyric').hidden = !word;
   $('watch').classList.toggle('open', open || word);
@@ -2161,13 +2070,6 @@ function lookInside(t) {
 function drawWords(t) {
   if ($('lyric').hidden || !t) return;
   const text = wordsOf(t.v), key = t.v + '|' + label(t) + '|' + text;
-  $('editLyrics').hidden = !current?.file || !!current.video;
-  if(!text){
-    $('wname').textContent=label(t);
-    $('wtext').className='';
-    $('wtext').textContent='등록된 가사가 없습니다. 직접 가사를 추가하면 이곳에 표시됩니다.';
-    wtimes=[];wnow=-1;wkey=key;return;
-  }
   if (key === wkey) return;
   wkey = key;
   const lines = timed(text);
@@ -2197,19 +2099,6 @@ function paintWords(at = pos()) {
 }
 setInterval(() => { if (running) paintWords(); }, 200);
 for (const k of ['wheel', 'touchmove']) $('lyric').addEventListener(k, () => { wfree = Date.now() + 4000; }, { passive: true });
-
-$('editLyrics').addEventListener('click',()=>{
-  const t=track();if(!t?.file||t.video)return;
-  $('lyricInput').value=words[t.v]||inside.get(t.v)||'';
-  $('lyricEdit').showModal();
-});
-$('cancelLyrics').addEventListener('click',()=>$('lyricEdit').close());
-$('saveLyrics').addEventListener('click',()=>{
-  const t=track();if(!t?.file||t.video)return;
-  words[t.v]=$('lyricInput').value.trim();
-  write(WKEY,words);inside.set(t.v,words[t.v]);wkey='';
-  $('lyricEdit').close();paintBar();toast('가사를 저장했습니다.');
-});
 $('lbtn').addEventListener('click', () => {
   opt.words = $('lyric').hidden;
   saveOpt();
@@ -2281,7 +2170,7 @@ function stop() {
   document.title = '영상만';
   if (page === 'watch') go(lastPage); else { paintBar(); redraw(); }
 }
-function view(what) { for (const id of ['screen', 'film', 'art', 'panel', 'musicView']) $(id).hidden = id !== what; }
+function view(what) { for (const id of ['screen', 'film', 'art', 'panel']) $(id).hidden = id !== what; }
 function panel(title, text, { link = false, again = '다시 듣기', redo = null } = {}) {
   if (page !== 'watch') { stop(); toast(title); return; }
   clear();
@@ -2381,8 +2270,8 @@ async function playFile(v) {
   if (holder?.ready) holder.player.stopVideo();
   const a = media(), t = track(), x = songUrl(v.id);
   hush(a);
-  view(v.video ? 'film' : (playMode === 'music' ? 'musicView' : 'art'));
-  if (!v.video && playMode !== 'music') cover($('art'), t);
+  view(v.video ? 'film' : 'art');
+  if (!v.video) cover($('art'), t);
   if (!x.url) await x.ready;
   if (current !== v) return;
   if (!x.url) { urls.delete(v.id); return onError('file'); }
