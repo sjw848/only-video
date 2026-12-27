@@ -537,7 +537,7 @@ body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #
   <a href="#hot" data-p="hot"><svg viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 7-8M15 7h6v6"/></svg>인기</a>
   <a href="#down" data-p="down"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>다운</a>
   <a href="#library" data-p="library"><svg viewBox="0 0 24 24"><path d="M4 5v14M9 5v14M13.500 5.500l5.500 13.500"/></svg>보관함</a>
-  <a href="#eq" data-p="eq">♫ 이퀄라이저</a>
+  <a href="#eq" data-p="eq" id="eqnav" hidden>♫ 이퀄라이저</a>
   <div id="navlists"></div>
 </nav>
 
@@ -604,7 +604,7 @@ body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #
     </div>
     <p class="eq-note">주파수 막대를 움직여 원하는 소리를 설정하세요. -12dB부터 +12dB까지 조절할 수 있습니다.</p>
   </section>
-  <p class="eq-note" id="eqStatus" role="status">내 파일 재생에 EQ가 적용됩니다. 유튜브 플레이어에는 적용되지 않습니다.</p>
+  <p class="eq-note" id="eqStatus" role="status">음악 모드에서 기기 오디오 파일을 재생하면 EQ가 적용됩니다. YouTube에는 적용되지 않습니다.</p>
 </main>
 
 <main class="page" id="hot" hidden>
@@ -1960,6 +1960,9 @@ function paintBar() {
   document.body.classList.toggle('small', on && page !== 'watch');
   document.body.classList.toggle('sound', on && !!current.file && !current.video);
   document.body.classList.toggle('music-mode', playMode === 'music');
+  $('eqnav').hidden = playMode !== 'music';
+  if (playMode !== 'music' && page === 'eqpage') go('home');
+  applyEq();
   syncMusicView();
   for (const id of ['mode-nav', 'mode-player']) {
     const b = $(id);
@@ -2040,14 +2043,20 @@ function eqGraphFor(element){
   } catch(e) { $('eqStatus').textContent='이 기기에서는 브라우저 EQ를 사용할 수 없습니다.'; return null; }
 }
 function applyEq(){
-  for(const element of [$('audio'),$('film')]){
-    const graph=eqGraphFor(element);
-    if(!graph) continue;
-    graph.filters.forEach((f,i)=>{ f.gain.setTargetAtTime(eqState.enabled ? eqState.gains[i] : 0, eqContext.currentTime, .025); });
+  // EQ는 음악 모드의 로컬 오디오 파일에만 적용한다. 영상 모드와 영상 파일에는 적용하지 않는다.
+  const allowed = playMode === 'music' && !!current?.file && !current?.video;
+  const element = allowed ? $('audio') : null;
+  const graph = element ? eqGraphFor(element) : eqNodes.get($('audio'));
+  if(graph && eqContext){
+    graph.filters.forEach((f,i)=>{ f.gain.setTargetAtTime(allowed && eqState.enabled ? eqState.gains[i] : 0, eqContext.currentTime, .025); });
   }
-  if(eqContext?.state==='suspended' && current?.file) eqContext.resume().catch(()=>{});
+  if(eqContext?.state==='suspended' && allowed) eqContext.resume().catch(()=>{});
   $('eqEnabled').checked=!!eqState.enabled;
-  $('eqStatus').textContent=eqState.enabled?'내 파일 재생에 EQ가 적용됩니다. 유튜브 플레이어의 음향은 변경되지 않습니다.':'EQ가 꺼져 있습니다.';
+  $('eqStatus').textContent = playMode !== 'music'
+    ? 'EQ는 음악 모드에서만 사용할 수 있습니다.'
+    : allowed
+      ? (eqState.enabled ? '음악 모드의 기기 오디오 파일에 EQ가 적용됩니다. YouTube에는 적용되지 않습니다.' : 'EQ가 꺼져 있습니다.')
+      : '음악 모드에서 기기 오디오 파일을 재생하면 EQ가 적용됩니다. YouTube에는 적용되지 않습니다.';
 }
 function renderEq(){
   $('eqBands').replaceChildren(...EQ_NAMES.map((name,i)=>{
@@ -2638,7 +2647,7 @@ function route() {
     return searchTube(p.get('find'));
   }
   if (id === 'files' && h !== 'down' && page === 'down') lastPage = 'down';
-  if (h === 'eq') { lastPage = h; show('eqpage'); scrollTo(0, 0); return; }
+  if (h === 'eq') { if (playMode !== 'music') { go('home'); return; } lastPage = h; show('eqpage'); scrollTo(0, 0); return; }
   if (h === 'down') { lastPage = h; $('link').value = ''; paintGo(); show('down'); return scrollTo(0, 0); }
   if (h === 'connect') { lastPage = h; $('link').value = ''; paintGo(); show('connect'); return scrollTo(0, 0); }
   if (id && CHART[id]) return go(lastPage);           // 순위를 아직 못 받았으면 순위 화면부터 연다
