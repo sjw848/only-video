@@ -12,11 +12,21 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.ValueCallback;
+import android.net.Uri;
+import android.util.Base64;
 import android.view.ViewGroup;
+import java.io.OutputStream;
+import java.io.IOException;
 
 public class MainActivity extends Activity {
     private WebView webView;
     private boolean videoMode = false;
+    private static final int REQUEST_FILE_CHOOSER = 9101;
+    private static final int REQUEST_BACKUP_CREATE = 9102;
+    private ValueCallback<Uri[]> fileChooserCallback;
+    private OutputStream backupOutput;
+    private String backupWriteError;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -32,7 +42,22 @@ public class MainActivity extends Activity {
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setAllowFileAccess(false);
             settings.setAllowContentAccess(true);
-            webView.setWebChromeClient(new WebChromeClient());
+            webView.setWebChromeClient(new WebChromeClient() {
+                @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                        FileChooserParams params) {
+                    if (fileChooserCallback != null) fileChooserCallback.onReceiveValue(null);
+                    fileChooserCallback = callback;
+                    try {
+                        Intent pick = params.createIntent();
+                        startActivityForResult(pick, REQUEST_FILE_CHOOSER);
+                        return true;
+                    } catch (Exception error) {
+                        fileChooserCallback = null;
+                        callback.onReceiveValue(null);
+                        return false;
+                    }
+                }
+            });
             webView.setWebViewClient(new WebViewClient());
             webView.loadUrl("https://sjw848.github.io/only-video/");
         }
@@ -40,6 +65,49 @@ public class MainActivity extends Activity {
     }
 
     public class NativeBridge {
+        @JavascriptInterface public void beginBackupSave(String filename) {
+            runOnUiThread(() -> {
+                try {
+                    backupOutput = null;
+                    backupWriteError = null;
+                    Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    create.addCategory(Intent.CATEGORY_OPENABLE);
+                    create.setType("application/octet-stream");
+                    create.putExtra(Intent.EXTRA_TITLE, filename);
+                    startActivityForResult(create, REQUEST_BACKUP_CREATE);
+                } catch (Exception error) {
+                    notifyBackupPicker(false);
+                }
+            });
+        }
+
+        @JavascriptInterface public synchronized boolean writeBackupChunk(String encoded) {
+            if (backupOutput == null || backupWriteError != null) return false;
+            try {
+                backupOutput.write(Base64.decode(encoded, Base64.DEFAULT));
+                return true;
+            } catch (Exception error) {
+                backupWriteError = error.getMessage();
+                return false;
+            }
+        }
+
+        @JavascriptInterface public synchronized void finishBackupSave() {
+            boolean success = backupOutput != null && backupWriteError == null;
+            try {
+                if (backupOutput != null) backupOutput.close();
+            } catch (IOException error) {
+                success = false;
+                backupWriteError = error.getMessage();
+            }
+            backupOutput = null;
+            final boolean result = success;
+            runOnUiThread(() -> {
+                if (webView != null) webView.evaluateJavascript(
+                        "window.__onlyVideoBackupFinished && window.__onlyVideoBackupFinished(" + result + ")", null);
+            });
+        }
+
         @JavascriptInterface public void updatePlayback(boolean active, boolean playing,
                 String title, String artist, String artwork, long duration, long position) {
             Intent intent = new Intent(MainActivity.this, WebPlaybackService.class);
@@ -84,6 +152,41 @@ public class MainActivity extends Activity {
                     enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build());
                 }
             });
+        }
+    }
+
+    private void notifyBackupPicker(boolean success) {
+        if (webView != null) webView.evaluateJavascript(
+                "window.__onlyVideoBackupPickerResult && window.__onlyVideoBackupPickerResult(" + success + ")", null);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_FILE_CHOOSER) {
+            if (fileChooserCallback != null) {
+                Uri[] result = resultCode == RESULT_OK && data != null && data.getData() != null
+                        ? new Uri[] { data.getData() } : null;
+                fileChooserCallback.onReceiveValue(result);
+                fileChooserCallback = null;
+            }
+            return;
+        }
+        if (requestCode == REQUEST_BACKUP_CREATE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    backupOutput = getContentResolver().openOutputStream(data.getData(), "w");
+                    if (backupOutput == null) throw new IOException("저장 파일을 열지 못했어요.");
+                    backupWriteError = null;
+                    notifyBackupPicker(true);
+                } catch (Exception error) {
+                    backupOutput = null;
+                    backupWriteError = error.getMessage();
+                    notifyBackupPicker(false);
+                }
+            } else {
+                backupOutput = null;
+                notifyBackupPicker(false);
+            }
         }
     }
 
