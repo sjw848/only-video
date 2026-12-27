@@ -369,6 +369,8 @@ dialog::backdrop{background:#000b}
 <main class="page" id="down" hidden>
   <h1>영상 다운</h1>
   <form id="dform" novalidate><input id="durl" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" spellcheck="false" aria-label="영상 주소" aria-describedby="dmsg" placeholder="영상 주소 붙여넣기"><button type="submit">확인</button></form>
+  <div class="row" style="margin-top:12px"><a class="btn quiet" id="external-downloader" href="https://turboscribe.ai/ko/downloader/youtube/video?utm_source=only-video" target="_blank" rel="noopener noreferrer">외부 영상 도구 이용하기 ↗</a></div>
+  <p class="note">선택하면 TurboScribe가 새 탭에서 열립니다. 외부 사이트의 이용 조건과 권리 정책을 확인하세요.</p>
   <p id="dmsg" role="status"></p>
   <a class="btn quiet" id="dopen" target="_blank" rel="noopener noreferrer" hidden>새 창에서 열기</a>
   <article id="dcard" aria-label="영상 정보" hidden>
