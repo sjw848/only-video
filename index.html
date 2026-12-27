@@ -2053,11 +2053,12 @@ function syncMediaSession(state = running ? 'playing' : 'paused') {
   const t = track();
   if (t && typeof MediaMetadata !== 'undefined') {
     try {
+      const art = t.cover || (t.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title || '영상만',
         artist: t.by || '',
         album: playing?.name || '영상만',
-        artwork: t.cover ? [{ src: t.cover, sizes: '512x512', type: 'image/jpeg' }] : []
+        artwork: art ? [{ src: art, sizes: '512x512', type: 'image/jpeg' }] : []
       });
     } catch {}
   }
@@ -2153,11 +2154,28 @@ for (const [k, f] of [
   ['nexttrack', () => step(1)],
   ['play', () => { if (!running) toggle(); }],
   ['pause', pause],
-  ['seekbackward', () => { if (current?.file) media().currentTime = Math.max(0, media().currentTime - 10); }],
-  ['seekforward', () => { if (current?.file) media().currentTime = Math.min(media().duration || Infinity, media().currentTime + 10); }],
-  ['seekto', d => { if (current?.file && Number.isFinite(d.seekTime)) media().currentTime = d.seekTime; }]
+  ['seekbackward', () => {
+    if (current?.file) media().currentTime = Math.max(0, media().currentTime - 10);
+    else { const p = pl(); if (p) p.seekTo(Math.max(0, p.getCurrentTime() - 10), true); }
+  }],
+  ['seekforward', () => {
+    if (current?.file) media().currentTime = Math.min(media().duration || Infinity, media().currentTime + 10);
+    else { const p = pl(); if (p) p.seekTo(p.getCurrentTime() + 10, true); }
+  }],
+  ['seekto', d => {
+    if (!Number.isFinite(d.seekTime)) return;
+    if (current?.file) media().currentTime = d.seekTime;
+    else pl()?.seekTo?.(d.seekTime, true);
+  }]
 ]) {
-  try { navigator.mediaSession.setActionHandler(k, d => { if (playing && current?.file) { fails = 0; f(d || {}); } }); } catch {}
+  try { navigator.mediaSession.setActionHandler(k, d => {
+    if (!playing || !current) return;
+    fails = 0;
+    if (k === 'play') { if (!running) toggle(); }
+    else if (k === 'pause') { if (running) pause(); }
+    else if (k === 'previoustrack' || k === 'nexttrack') { if (current.file) f(d || {}); else f(d || {}); }
+    else f(d || {});
+  }); } catch {}
 }
 
 // 플레이어를 새로 만든다. 준비되면 ready를 부른다
