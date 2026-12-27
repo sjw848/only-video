@@ -1970,11 +1970,8 @@ function paintBar() {
     b.setAttribute('aria-pressed', String(playMode === 'music'));
     b.title = playMode === 'music' ? '음악 모드 사용 중 · 눌러서 영상 모드' : '영상 모드 사용 중 · 눌러서 음악 모드';
   }
-  if (!on) { $('background-note').hidden = true; return; }
-  $('background-note').hidden = false;
-  $('background-note').textContent = current.file
-    ? '기기 파일 재생: 음악·영상 파일 모두 백그라운드 미디어 제어를 연결했습니다. 화면이 꺼진 뒤 재생 지속 여부는 브라우저와 기기 설정에 따라 달라집니다.'
-    : 'YouTube 재생: 백그라운드 미디어 제어를 연결했습니다. 실제 재생 지속 여부는 YouTube 플레이어와 브라우저 정책에 따라 달라지며 보장되지는 않습니다.';
+  // 백그라운드 재생 안내 문구는 재생 화면에 노출하지 않는다.
+  $('background-note').hidden = true;
   const tools = ['play', 'like', 'dots', 'mix', 'loop', 'prev', 'next', 'qbtn'];
   tools.forEach(id => { $(id).disabled = !t; });
   const key = t ? t.v + !!t.cover : '';
