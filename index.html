@@ -1969,9 +1969,11 @@ function paintBar() {
   }
   if (!on) { $('background-note').hidden = true; return; }
   $('background-note').hidden = false;
-  $('background-note').textContent = current.file
-    ? '기기 파일 재생: 화면이 꺼져도 재생을 이어갈 수 있습니다. 실제 동작은 브라우저와 기기 설정에 따라 달라질 수 있습니다.'
-    : 'YouTube 재생: 앱을 벗어나거나 화면을 끈 상태의 재생은 지원하지 않습니다. 영상 재생은 앱 화면에서 이용해 주세요.';
+  $('background-note').textContent = current.file && !current.video
+    ? '음악 파일 재생: 다른 앱으로 전환해도 재생을 이어가도록 설정했습니다. 알림·잠금 화면 제어는 브라우저와 기기 지원에 따라 달라집니다.'
+    : current.file
+      ? '영상 파일 재생: 백그라운드 음악 재생 대상이 아닙니다.'
+      : 'YouTube 재생: 백그라운드 재생은 지원하지 않습니다. 음악 파일을 재생하면 다른 앱을 사용하는 동안에도 재생을 이어가도록 설정됩니다.';
   const tools = ['play', 'like', 'dots', 'mix', 'loop', 'prev', 'next', 'qbtn'];
   tools.forEach(id => { $(id).disabled = !t; });
   const key = t ? t.v + !!t.cover : '';
@@ -2321,8 +2323,8 @@ errors[150] = errors[101];
 
 function syncMediaSession(state = running ? 'playing' : 'paused') {
   if (!('mediaSession' in navigator)) return;
-  // YouTube IFrame 재생에는 백그라운드 미디어 세션을 연결하지 않는다.
-  if (!current?.file || state === 'none') {
+  // 음악 파일만 백그라운드 미디어 세션에 연결한다. YouTube와 영상 파일은 제외한다.
+  if (!current?.file || current.video || state === 'none') {
     try {
       navigator.mediaSession.playbackState = 'none';
       navigator.mediaSession.metadata = null;
@@ -2463,11 +2465,11 @@ for (const [k, f] of [
   }]
 ]) {
   try { navigator.mediaSession.setActionHandler(k, d => {
-    if (!playing || !current || !current.file) return;
+    if (!playing || !current?.file || current.video) return;
     fails = 0;
     if (k === 'play') { if (!running) toggle(); }
     else if (k === 'pause') { if (running) pause(); }
-    else if (k === 'previoustrack' || k === 'nexttrack') { if (current.file) f(d || {}); else f(d || {}); }
+    else if (k === 'previoustrack' || k === 'nexttrack') f(d || {});
     else f(d || {});
   }); } catch {}
 }
