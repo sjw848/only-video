@@ -1569,7 +1569,7 @@ async function exportBackup() {
       format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: new Date().toISOString(),
       localStorage: {
         lists: localStorage.getItem(KEY), settings: localStorage.getItem(SET), recent: localStorage.getItem(REC),
-        charts: localStorage.getItem('only-video.charts'), search: localStorage.getItem('only-video.search'), sleep: localStorage.getItem('only-video.sleep')
+        charts: localStorage.getItem('only-video.charts'), search: localStorage.getItem('only-video.search'), sleep: localStorage.getItem('only-video.sleep'), words: localStorage.getItem('only-video.words')
       },
       media
     };
@@ -1635,7 +1635,7 @@ async function restoreBackup(file) {
     const saved = backup.localStorage;
     for (const [key, value] of [
       [KEY, saved.lists], [SET, saved.settings], [REC, saved.recent],
-      ['only-video.charts', saved.charts], ['only-video.search', saved.search], [SLEEP_KEY, saved.sleep]
+      ['only-video.charts', saved.charts], ['only-video.search', saved.search], [SLEEP_KEY, saved.sleep], ['only-video.words', saved.words]
     ]) {
       if (typeof value === 'string') localStorage.setItem(key, value);
       else localStorage.removeItem(key);
