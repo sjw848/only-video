@@ -1431,12 +1431,15 @@ function songMenu(t, { list, row, player } = {}) {
 }
 
 /* ---------- 잠들기 예약 ---------- */
-let sleep = 0;                                             // 멈출 시각. 'end'면 이 노래까지만
+const SLEEP_KEY = 'only-video.sleep';
+let sleep = read(SLEEP_KEY, 0);                              // 종료 시각을 저장해 앱을 다시 열어도 타이머를 유지한다.
+if (sleep === 'end' || (typeof sleep === 'number' && sleep <= Date.now())) sleep = 0;
+const keepSleep = () => write(SLEEP_KEY, sleep);
 const sleepText = () => sleep === 'end' ? '이 노래까지' : sleep ? Math.max(1, Math.ceil((sleep - Date.now()) / 6e4)) + '분 남음' : '';
 function sleepMenu() {
-  const set = (v, text) => () => { sleep = v; toast(text); };
+  const set = (v, text) => () => { sleep = v; keepSleep(); toast(text); };
   openMenu('언제 멈출까요?', [
-    ...[15, 30, 60, 90].map(m => ['moon', m + '분 뒤', () => { sleep = Date.now() + m * 6e4; toast(`${m}분 뒤에 멈출게요.`); }]),
+    ...[15, 30, 60, 90].map(m => ['moon', m + '분 뒤', () => { sleep = Date.now() + m * 6e4; keepSleep(); toast(`${m}분 뒤에 멈출게요.`); }]),
     ['moon', '이 노래가 끝나면', set('end', '이 노래까지만 나와요.')],
     sleep && ['drop', '예약 취소', set(0, '잠들기 예약을 취소했어요.')]
   ]);
@@ -1566,7 +1569,7 @@ async function exportBackup() {
       format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: new Date().toISOString(),
       localStorage: {
         lists: localStorage.getItem(KEY), settings: localStorage.getItem(SET), recent: localStorage.getItem(REC),
-        charts: localStorage.getItem('only-video.charts'), search: localStorage.getItem('only-video.search')
+        charts: localStorage.getItem('only-video.charts'), search: localStorage.getItem('only-video.search'), sleep: localStorage.getItem('only-video.sleep')
       },
       media
     };
@@ -1632,7 +1635,7 @@ async function restoreBackup(file) {
     const saved = backup.localStorage;
     for (const [key, value] of [
       [KEY, saved.lists], [SET, saved.settings], [REC, saved.recent],
-      ['only-video.charts', saved.charts], ['only-video.search', saved.search]
+      ['only-video.charts', saved.charts], ['only-video.search', saved.search], [SLEEP_KEY, saved.sleep]
     ]) {
       if (typeof value === 'string') localStorage.setItem(key, value);
       else localStorage.removeItem(key);
@@ -1810,7 +1813,7 @@ setInterval(() => {
   if (!playing || !current || !$('panel').hidden) return;
   if (running) paintTime(holding ? undefined : pos());
   if (++beat % 10 === 0 && running) mark();
-  if (typeof sleep === 'number' && sleep && Date.now() >= sleep) { sleep = 0; pause(); toast('예약한 시간이 되어 멈췄어요.'); }
+  if (typeof sleep === 'number' && sleep && Date.now() >= sleep) { sleep = 0; keepSleep(); pause(); toast('예약한 시간이 되어 멈췄어요.'); }
 }, 500);
 
 /* ---------- 가사 ---------- */
@@ -1938,6 +1941,7 @@ function stop() {
   playing = current = null;
   upNext = [];
   sleep = 0;
+  keepSleep();
   $('panel').hidden = true;
   document.title = '영상만';
   if (page === 'watch') go(lastPage); else { paintBar(); redraw(); }
@@ -1998,7 +2002,7 @@ function onState(state) {
   if (state !== 0) return;
   // 끝나면 추천 영상이 뜨기 전에 다음 곡으로 넘기거나 플레이어를 치운다
   running = false;
-  if (sleep === 'end') { sleep = 0; return panel('예약한 대로 멈췄어요', ''); }
+  if (sleep === 'end') { sleep = 0; keepSleep(); return panel('예약한 대로 멈췄어요', ''); }
   if (opt.repeat === 'one') playTrack(track(), { via: current.via });
   else if (playing.one && !upNext.length) panel('영상이 끝났어요', '');
   else step(1, true);
