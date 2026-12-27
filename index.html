@@ -1429,24 +1429,54 @@ async function ask4(path, params, key = ykey) {
     /API_KEY_INVALID|keyInvalid|API key not valid|keyExpired|API key expired/.test(why) ? '키가 맞지 않아요. 처음부터 끝까지 다시 복사해 주세요.' :
     `유튜브가 검색을 받아 주지 않았어요. (${r.status})`);
 }
+const PUBLIC_SEARCH_INSTANCES = [
+  'https://inv.nadeko.net',
+  'https://invidious.tiekoetter.com',
+  'https://invidious.nerdvpn.de',
+  'https://yt.chocolatemoo53.com'
+];
+async function searchPublicTube(q, pageNo = 1, preferred = '') {
+  const hosts = preferred ? [preferred, ...PUBLIC_SEARCH_INSTANCES.filter(x => x !== preferred)] : PUBLIC_SEARCH_INSTANCES;
+  let lastError;
+  for (const host of hosts) {
+    try {
+      const url = host + '/api/v1/search?' + new URLSearchParams({ q, page: String(pageNo), type: 'video', sort_by: 'relevance', region: 'KR' });
+      const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000), cache: 'no-store' });
+      if (!response.ok) throw new Error('검색 서버 응답 오류 (' + response.status + ')');
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('검색 결과 형식이 올바르지 않습니다.');
+      return { data, host };
+    } catch (e) { lastError = e; }
+  }
+  throw new Error('앱 내부 검색 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
+}
 async function searchTube(q, more) {
-  if (!q || !ykey || (more && huntBusy)) return;
+  if (!q || (more && huntBusy)) return;
   if (!more && hunt.q === q && hunt.tracks.length) return drawHunt(q);
   const mine = ++huntTurn;
-  if (!more) hunt = { q, tracks: [], next: '' };
+  if (!more) hunt = { q, tracks: [], next: '', instance: '' };
   huntBusy = true;
-  huntMsg = '유튜브에서 찾는 중…';
+  huntMsg = '유튜브 영상 검색 중…';
   drawHunt(q);
   try {
-    const j = await ask4('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: 25, regionCode: 'KR', relevanceLanguage: 'ko', q, ...(more ? { pageToken: hunt.next } : {}) });
-    if (mine !== huntTurn) return;
-    for (const x of j.items || []) {
-      const v = x.id?.videoId;
-      if (v && !hunt.tracks.some(t => t.v === v)) hunt.tracks.push({ v, title: unhtml(x.snippet?.title), by: unhtml(x.snippet?.channelTitle), short: false });
+    let results, host = '';
+    if (ykey) {
+      const j = await ask4('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: 25, regionCode: 'KR', relevanceLanguage: 'ko', q, ...(more ? { pageToken: hunt.next } : {}) });
+      results = (j.items || []).map(x => ({ v: x.id?.videoId, title: unhtml(x.snippet?.title), by: unhtml(x.snippet?.channelTitle) }));
+      hunt.next = j.nextPageToken || '';
+    } else {
+      const result = await searchPublicTube(q, more ? Number(hunt.next || 1) : 1, more ? hunt.instance : '');
+      host = result.host;
+      results = result.data.filter(x => x.type === 'video' && x.videoId).map(x => ({ v: x.videoId, title: unhtml(x.title), by: unhtml(x.author) }));
+      hunt.instance = host;
+      hunt.next = result.data.length >= 20 ? String((more ? Number(hunt.next || 1) : 1) + 1) : '';
     }
-    hunt.next = j.nextPageToken || '';
+    if (mine !== huntTurn) return;
+    for (const x of results) {
+      if (x.v && !hunt.tracks.some(t => t.v === x.v)) hunt.tracks.push({ v: x.v, title: x.title || '제목 없는 영상', by: x.by || '', short: false });
+    }
     hunt.at = Date.now();
-    huntMsg = hunt.tracks.length ? '' : '유튜브에서 찾은 영상이 없어요. 다른 말로 찾아 보세요.';
+    huntMsg = hunt.tracks.length ? '' : '검색 결과가 없어요. 다른 검색어로 찾아 보세요.';
     write(YSAVE, hunt);
   } catch (e) { if (mine !== huntTurn) return; huntMsg = e.message; }
   huntBusy = false;
@@ -1455,11 +1485,11 @@ async function searchTube(q, more) {
 }
 function drawHunt(q) {
   const mine = hunt.q === q && !!q;
-  $('ygo').hidden = !q || (ykey && mine && (huntBusy || hunt.tracks.length > 0));
-  $('ygo').textContent = ykey ? (mine && huntMsg ? '다시 찾기' : `유튜브에서 '${q}' 찾기`) : '유튜브에서 검색하기';
+  $('ygo').hidden = !q || (mine && (huntBusy || (!!hunt.tracks.length && !huntMsg)));
+  $('ygo').textContent = mine && huntMsg ? '다시 검색' : '앱에서 영상 검색';
   $('ylink').hidden = true;
   $('yhead').textContent = mine && hunt.tracks.length ? '유튜브 검색 결과' : '유튜브에서 찾기';
-  $('ymsg').textContent = mine ? (ykey ? huntMsg : '검색 결과를 유튜브에서 바로 확인할 수 있어요. 별도 연결이나 API 키가 필요하지 않습니다.') : '';
+  $('ymsg').textContent = mine ? (huntMsg || (!ykey && hunt.tracks.length ? '공개 검색 서버를 통해 결과를 표시하고 있어요.' : '')) : '';
   $('ylist').hidden = !mine;
   $('ymore').hidden = !mine || !hunt.next || !hunt.tracks.length;
   $('ymore').disabled = huntBusy;
@@ -1468,12 +1498,7 @@ function drawHunt(q) {
 $('ygo').addEventListener('click', () => {
   const q = $('link').value.trim();
   if (!q) return;
-  if (!ykey) {
-    const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
-    window.open(url, '_blank', 'noopener,noreferrer');
-    return;
-  }
-  go(findHash(q));
+  searchTube(q, false);
 });
 $('ylink').addEventListener('click', () => go('connect'));
 $('ymore').addEventListener('click', () => searchTube(hunt.q, true));
