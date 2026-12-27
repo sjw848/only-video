@@ -42,25 +42,26 @@ public class MainActivity extends Activity {
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setAllowFileAccess(false);
             settings.setAllowContentAccess(true);
-            webView.setWebChromeClient(new WebChromeClient() {
-                @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
-                        FileChooserParams params) {
-                    if (fileChooserCallback != null) fileChooserCallback.onReceiveValue(null);
-                    fileChooserCallback = callback;
-                    try {
-                        Intent pick = params.createIntent();
-                        startActivityForResult(pick, REQUEST_FILE_CHOOSER);
-                        return true;
-                    } catch (Exception error) {
-                        fileChooserCallback = null;
-                        callback.onReceiveValue(null);
-                        return false;
-                    }
-                }
-            });
             webView.setWebViewClient(new WebViewClient());
             webView.loadUrl("https://sjw848.github.io/only-video/");
         }
+        // The WebView can survive Activity recreation, so attach the chooser to the current Activity every time.
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (fileChooserCallback != null) fileChooserCallback.onReceiveValue(null);
+                fileChooserCallback = callback;
+                try {
+                    Intent pick = params.createIntent();
+                    startActivityForResult(pick, REQUEST_FILE_CHOOSER);
+                    return true;
+                } catch (Exception error) {
+                    fileChooserCallback = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+            }
+        });
         webView.addJavascriptInterface(new NativeBridge(), "OnlyVideoNative");
     }
 
