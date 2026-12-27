@@ -1790,11 +1790,12 @@ function paintBar() {
   $('prev').disabled = !t || playing.tracks.length < 2;
   const tall = matchMedia('(orientation:portrait) and (max-width:900px)').matches;
   lookInside(t);
-  const words = !!t && !!wordsOf(t.v), word = page === 'watch' && words && !!opt.words, open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
+  const words = !!t && (!!wordsOf(t.v) || (!t.file && !String(t.v).startsWith('file-'))), word = page === 'watch' && words && !!opt.words, open = page === 'watch' && !!t && !word && !(playing.one && !upNext.length) && (opt.open ?? (tall || !!playing.mix));
   $('queue').hidden = !open;
   $('lyric').hidden = !word;
   $('watch').classList.toggle('open', open || word);
-  $('lbtn').hidden = !words;
+  const youtubeTrack = !!t && !t.file && !String(t.v).startsWith('file-');
+  $('lbtn').hidden = !words && !youtubeTrack;
   $('eqbtn').hidden = !t?.file;
   $('lbtn').className = 'icon ' + (word ? 'on' : '');
   $('lbtn').setAttribute('aria-expanded', word);
@@ -1911,7 +1912,52 @@ setInterval(() => {
 const WKEY = 'only-video.words';
 let words = read(WKEY, {}), wkey = '', wtimes = [], wnow = -1, wfree = 0;
 const inside = new Map();                                  // 파일 안에 들어 있던 가사
-const wordsOf = v => Object.hasOwn(words, v) ? words[v] : inside.get(v) || '';
+const remoteWords = new Map(), lyricRequests = new Set(), lyricStatus = new Map();
+const wordsOf = v => Object.hasOwn(words, v) ? words[v] : inside.get(v) || remoteWords.get(v) || '';
+// 정식 이용 권한이 확인된 가사 제공업체를 연결하기 위한 어댑터 규격.
+// window.OnlyVideoLyricsProvider.search({ videoId, title, artist, duration })
+// 는 { licensed:true, title, artist, syncedLyrics, plainLyrics } 형태를 반환해야 한다.
+async function requestYoutubeLyrics(t = track()) {
+  if (!t || t.file || !current || current.file || current.id !== t.v) return;
+  const id = t.v;
+  if (remoteWords.has(id) || lyricRequests.has(id)) return;
+  const provider = window.OnlyVideoLyricsProvider;
+  if (!provider || typeof provider.search !== 'function') {
+    lyricStatus.set(id, '자동 가사 제공업체가 아직 연결되지 않았어요.');
+    if (wkey.startsWith(id + '|')) drawWords(t);
+    return;
+  }
+  lyricRequests.add(id);
+  lyricStatus.set(id, '곡 정보와 일치하는 가사를 확인하고 있어요.');
+  if (wkey.startsWith(id + '|')) drawWords(t);
+  try {
+    const result = await provider.search({
+      videoId: id,
+      title: t.title || '',
+      artist: t.by || '',
+      duration: Math.round(len() || 0)
+    });
+    if (current?.id !== id) return;
+    if (!result || result.licensed !== true) {
+      lyricStatus.set(id, '이용 권한이 확인된 가사를 찾지 못했어요.');
+      return;
+    }
+    const content = String(result.syncedLyrics || result.plainLyrics || '').trim();
+    if (!content) {
+      lyricStatus.set(id, '일치하는 가사가 제공되지 않았어요.');
+      return;
+    }
+    remoteWords.set(id, content);
+    lyricStatus.delete(id);
+    wkey = '';
+    if (!$('lyric').hidden) drawWords(track());
+  } catch {
+    lyricStatus.set(id, '가사를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    lyricRequests.delete(id);
+    if (current?.id === id && !$('lyric').hidden && !remoteWords.has(id)) drawWords(track());
+  }
+}
 if (Array.isArray(read(KEY, null))) {                      // 지운 파일의 가사는 같이 비운다
   const used = new Set(lists.flatMap(l => l.tracks).map(t => t.v)), gone = Object.keys(words).filter(v => v.startsWith('file-') && !used.has(v));
   if (gone.length) { gone.forEach(v => delete words[v]); write(WKEY, words); }
@@ -1933,7 +1979,7 @@ function lookInside(t) {
 }
 function drawWords(t) {
   if ($('lyric').hidden || !t) return;
-  const text = wordsOf(t.v), key = t.v + '|' + label(t) + '|' + text;
+  const text = wordsOf(t.v), key = t.v + '|' + label(t) + '|' + text + '|' + (lyricStatus.get(t.v) || '');
   if (key === wkey) return;
   wkey = key;
   const lines = timed(text);
@@ -1943,7 +1989,7 @@ function drawWords(t) {
   $('wname').textContent = label(t);
   $('wtext').className = lines.length ? 'timed' : '';
   if (lines.length) $('wtext').replaceChildren(...lines.map(l => btn('', l.body || '♪', () => { wfree = 0; seekTo(l.at); paintWords(l.at); })));
-  else $('wtext').textContent = text;
+  else $('wtext').textContent = text || lyricStatus.get(t.v) || (t.file ? '이 파일에는 저장된 가사가 없어요.' : '곡 정보를 확인한 뒤 가사를 불러옵니다.');
   $('lyric').scrollTop = 0;
   paintWords();
 }
@@ -2085,6 +2131,7 @@ function onState(state) {
     if (d?.title && d.video_id === current.id) setTitle(d.video_id, d.title, d.author);
     if (t && !current.seen) { current.seen = true; remember(t); }
     if (t?.title) document.title = t.title;
+    if (t && !current.file) requestYoutubeLyrics(t);
   }
   if (state === 1 || state === 2) hold(state === 1);
   syncNativePlayback(state === 1 ? 'playing' : state === 2 ? 'paused' : 'none');
