@@ -1976,8 +1976,8 @@ function paintBar() {
   tools.forEach(id => { $(id).disabled = !t; });
   const key = t ? t.v + !!t.cover : '';
   if (barKey !== key) { cover($('bart'), t); barKey = key; }
-  $('bname').textContent = t ? label(t) : playing.name;
-  $('bby').textContent = t ? t.by || playing.name : $('panel').hidden ? '곡 목록을 가져오는 중…' : '';
+  $('bname').textContent = t ? label(t) : (playing?.name || '재생 중인 곡 없음');
+  $('bby').textContent = t ? (t.by || playing?.name || '') : $('panel').hidden ? '곡 목록을 가져오는 중…' : '';
   $('binfo').setAttribute('aria-label', (page === 'watch' ? '' : '크게 보기: ') + $('bname').textContent);
   const set = (id, d, text, cls = '', fill = '') => { $(id).innerHTML = svg(d, fill); $(id).title = text; $(id).setAttribute('aria-label', text); $(id).className = 'icon ' + cls; };
   set('play', running ? D.pause : D.play, running ? '일시정지' : '재생', '', running ? '' : 'fill');
