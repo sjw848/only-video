@@ -982,7 +982,7 @@ async function fetchChart(id) {
     await new Promise((ok, no) => {
       const timer = setTimeout(no, 12000);
       const vars = { playsinline: 1, rel: 0 };
-      if (onWeb) vars.origin = location.origin;
+      if (onWeb) { vars.origin = location.origin; vars.widget_referrer = location.href.split('#')[0]; }
       player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); ok(); } } });
     });
     player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
@@ -2250,15 +2250,44 @@ function remember(t) {
 let holder = null, current = null, playing = null, anchor = '', upNext = [], turn = 0, api = null, mixed = [], fails = 0, failed = [], retry = null;
 
 function loadApi() {
-  return api ||= new Promise((ok, fail) => {
-    const s = document.createElement('script');
-    const broke = () => { api = null; s.remove(); fail(); };
-    const timer = setTimeout(broke, 15000);
-    window.onYouTubeIframeAPIReady = () => { clearTimeout(timer); ok(window.YT); };
-    s.onerror = () => { clearTimeout(timer); broke(); };
-    s.src = 'https://www.youtube.com/iframe_api';
-    document.head.append(s);
-  });
+  // 다른 기능에서 API가 먼저 불러와졌다면 콜백을 기다리지 않고 바로 사용한다.
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (api) return api;
+  api = new Promise((ok, fail) => {
+    let script = document.querySelector('script[data-only-video-youtube-api]');
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (window.YT?.Player) ok(window.YT);
+      else { api = null; fail(new Error('YouTube API를 불러오지 못했습니다.')); }
+    };
+    const broke = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      script?.remove();
+      api = null;
+      fail(new Error('YouTube API 연결에 실패했습니다.'));
+    };
+    const timer = setTimeout(broke, 20000);
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      try { if (typeof previous === 'function') previous(); } catch {}
+      finish();
+    };
+    if (!script) {
+      script = document.createElement('script');
+      script.dataset.onlyVideoYoutubeApi = 'true';
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.onerror = broke;
+      document.head.append(script);
+    } else {
+      script.addEventListener('error', broke, { once: true });
+    }
+  }).catch(error => { api = null; throw error; });
+  return api;
 }
 function hush(except) {
   for (const a of [$('audio'), $('film')]) {
@@ -2493,7 +2522,7 @@ async function build({ videoId, start = 0, quiet = false }, ready) {
   me.player = new YT.Player(box, {
     width: '100%', height: '100%', ...(videoId && { videoId }), playerVars: vars,
     events: {
-      onReady: () => { me.ready = true; try { me.player.setVolume(volumeLevel); } catch {} if (holder === me) ready(me); },
+      onReady: () => { me.ready = true; try { const frame = me.player.getIframe(); frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); me.player.setVolume(volumeLevel); } catch {} if (holder === me) ready(me); },
       onStateChange: e => { if (holder === me && !me.quiet && !current.file) onState(e.data); },
       onError: e => { if (holder === me && !current.file && (!me.quiet || e.data === 153)) onError(e.data); }
     }
