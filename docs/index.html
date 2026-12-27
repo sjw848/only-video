@@ -1831,8 +1831,11 @@ errors[150] = errors[101];
 
 function syncNativePlayback(state = running ? 'playing' : 'paused') {
   const native = window.OnlyVideoNative;
-  if (!native?.updatePlayback) return;
+  if (!native) return;
   const active = !!current && state !== 'none';
+  // YouTube 영상은 Android PiP 대상, 로컬 오디오 파일은 PiP 대상에서 제외한다.
+  try { native.setVideoMode?.(active && !current?.file); } catch {}
+  if (!native.updatePlayback) return;
   const t = track();
   const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
   try {
