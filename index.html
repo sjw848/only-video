@@ -86,6 +86,18 @@ body.small .page{padding-bottom:calc(270px + var(--bar) + var(--safe))}
 #ymsg,#kmsg{margin-top:10px;color:#ffb3c1;font-weight:600}
 #ymsg:empty,#kmsg:empty{display:none}
 #ylist{margin-top:8px}
+#ylist .yt-result{display:block;padding:0 0 22px;margin:0 0 18px;border-top:0;border-bottom:1px solid var(--seat)}
+#ylist .yt-result-main{display:block;width:100%;padding:0;background:none;color:inherit;text-align:left;white-space:normal}
+#ylist .yt-result-main:hover{background:none}
+#ylist .yt-result-thumb{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#080808}
+#ylist .yt-result-info{display:flex;align-items:flex-start;gap:12px;padding:12px 2px 0}
+#ylist .yt-result-avatar{width:38px;height:38px;flex:none;border-radius:50%;object-fit:cover;background:var(--seat)}
+#ylist .yt-result-text{display:block;min-width:0;flex:1}
+#ylist .yt-result-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:16px;font-weight:650;line-height:1.35}
+#ylist .yt-result-channel{display:block;margin-top:5px;color:var(--dim);font-size:13px}
+#ylist .yt-result-more{float:right;margin:7px 0 0 8px}
+@media(min-width:760px){#ylist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}#ylist .yt-result{margin:0;padding:0 0 16px}}
+@media(max-width:520px){#ylist .yt-result{padding-bottom:16px;margin-bottom:14px}#ylist .yt-result-title{font-size:15px}#ylist .yt-result-thumb{border-radius:10px}}
 .kbig{margin:10px 0 14px;max-width:62ch}
 .steps{counter-reset:s;margin-top:18px}
 .steps>li{align-items:flex-start;gap:14px;padding:18px 0;counter-increment:s}
@@ -1483,6 +1495,29 @@ async function searchTube(q, more) {
   if (page === 'find') drawHunt($('link').value.trim());
   if (playing?.id === 'search') { playing.tracks = hunt.tracks; drawQueue(); paintBar(); }
 }
+function ytSearchRow(t) {
+  const li = el('li', 'yt-result');
+  li.dataset.v = t.v;
+  const main = btn('yt-result-main', null, () => go('play=search&v=' + t.v));
+  const image = el('img', 'yt-result-thumb');
+  image.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg';
+  image.alt = '';
+  image.loading = 'lazy';
+  const info = el('span', 'yt-result-info');
+  const avatar = el('img', 'yt-result-avatar');
+  avatar.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/default.jpg';
+  avatar.alt = '';
+  avatar.loading = 'lazy';
+  const textBox = el('span', 'yt-result-text');
+  textBox.append(el('span', 'yt-result-title', t.title || '제목 없는 영상'), el('span', 'yt-result-channel', t.by || 'YouTube 채널'));
+  info.append(avatar, textBox);
+  main.append(image, info);
+  const more = btn('icon yt-result-more', null, () => songMenu(t));
+  more.innerHTML = svg(D.dots);
+  more.setAttribute('aria-label', '더 보기: ' + label(t));
+  li.append(main, more);
+  return li;
+}
 function drawHunt(q) {
   const mine = hunt.q === q && !!q;
   $('ygo').hidden = !q || (mine && (huntBusy || (!!hunt.tracks.length && !huntMsg)));
@@ -1493,7 +1528,7 @@ function drawHunt(q) {
   $('ylist').hidden = !mine;
   $('ymore').hidden = !mine || !hunt.next || !hunt.tracks.length;
   $('ymore').disabled = huntBusy;
-  $('ylist').replaceChildren(...(mine ? hunt.tracks : []).map(t => songRow(t, () => go('play=search&v=' + t.v), () => songMenu(t))));
+  $('ylist').replaceChildren(...(mine ? hunt.tracks : []).map(ytSearchRow));
 }
 $('ygo').addEventListener('click', () => {
   const q = $('link').value.trim();
