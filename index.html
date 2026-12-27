@@ -481,6 +481,23 @@ body.music-mode #lyric{background:linear-gradient(180deg,#32101feF,#190811f5);bo
 body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #ff668b66}
 @media(max-width:900px){#mode-player{padding:5px 7px;font-size:11px}.brand{gap:5px}}
 
+
+/* 음악 모드는 재생 화면뿐 아니라 앱 전체에서 구분되도록 테마 적용 */
+body.music-mode{--hall:#100811;--seat:#6e294322;--line:#e8a4bb35;--floor:#24101e;--glass:#1d0c19e8;--ink:#fff0f5;--dim:#d5aebb;--red:#bd4774}
+body.music-mode::before{background:radial-gradient(ellipse at 52% 0%,#632642 0%,#251020 42%,#100811 82%)!important;opacity:1}
+body.music-mode #nav{background:linear-gradient(180deg,#351329f2,#170b17f5);border-right-color:#c46a8c55}
+body.music-mode #nav .brand i{background:#f5c6d7;box-shadow:0 0 24px #e77ba988}
+body.music-mode #top{background:linear-gradient(90deg,#1b0d1b88,transparent)}
+body.music-mode .page{background:linear-gradient(145deg,#1a0d1a33,transparent 55%)}
+body.music-mode #bar{background:#1c0c1def;border-top:1px solid #d17a9a55}
+body.music-mode .mode-switch{background:#7e315333;border-color:#e6a2bd;color:#ffe4ee}
+body.music-mode .mode-switch[aria-pressed=true]{background:#c14c7b;color:#fff;border-color:#ffc5d9}
+body.music-mode #watch{background:radial-gradient(ellipse at 50% 35%,#71304e 0%,#321326 58%,#100811 100%)}
+body.music-mode #watch .stage{background:linear-gradient(145deg,#4a1c37aa,#170b17cc)}
+body.music-mode #art{border:1px solid #ffd0da55;border-radius:22px;box-shadow:0 24px 80px #0009}
+body.music-mode #lyric{background:linear-gradient(180deg,#3a1730ef,#190c1cf5);border-left:1px solid #ffd0da30}
+body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #ff668b88}
+
 </style>
 </head>
 <body>
