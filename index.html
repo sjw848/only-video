@@ -222,6 +222,9 @@ li.drag{position:relative;z-index:1;background:#4a1c2b;border-radius:6px}
 body.watching.sound #watch{background:none}
 body.watching.sound #nav{display:none}
 body.small #watch{inset:auto 16px calc(var(--bar) + var(--tabs) + var(--safe) + 12px) auto;width:362px;height:204px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--seat),0 12px 50px #000c}
+body.small #watch{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+body.small #watch>.stage{min-width:0;min-height:0;padding:0!important;grid-column:1;grid-row:1}
+body.small #watch>#queue,body.small #watch>#lyric{display:none!important}
 body.small #watch .screen{--ratio:1.7778!important}
 body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 #lyric h2{margin-bottom:2px}
