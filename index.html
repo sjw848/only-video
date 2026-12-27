@@ -311,6 +311,84 @@ dialog::backdrop{background:#000b}
   #queue,#lyric{width:auto}
 }
 @media (max-width:480px){#form button{flex:1}}
+
+/* 플레이어 화면 완성도 개선 */
+@media (min-width: 761px){
+  #watch{
+    grid-template-columns:minmax(0,1fr) 352px;
+    background:
+      radial-gradient(ellipse at 48% 42%,#54203255 0%,transparent 58%),
+      linear-gradient(135deg,#16070d,#080609 62%,#1d0911);
+  }
+  #watch .stage{
+    position:relative;
+    padding:54px 34px 38px;
+    background:
+      radial-gradient(ellipse at 50% 50%,#52203330,transparent 65%),
+      linear-gradient(180deg,#13070d,#080609);
+  }
+  #watch .stage::before{
+    content:"ONLY VIDEO  /  NOW PLAYING";
+    position:absolute;top:22px;left:30px;
+    color:#e9b9c5;font-size:11px;font-weight:700;
+    letter-spacing:.19em;opacity:.72;
+  }
+  #watch .screen{
+    overflow:hidden;border:1px solid #f4c6d31f;border-radius:12px;
+    box-shadow:0 22px 70px #000b,0 0 0 6px #ffffff06;
+  }
+  #watch #film{border-radius:12px}
+  #queue,#lyric{
+    width:352px;padding:22px 18px 28px;
+    background:linear-gradient(180deg,#2a0d19f5,#1a0811f7);
+    border-left:1px solid #f4c6d326;
+    box-shadow:-18px 0 50px #0004;
+    scrollbar-width:thin;scrollbar-color:#754052 transparent;
+  }
+  #queue h2,#lyric h2{
+    font-size:20px;font-weight:700;letter-spacing:-.03em;
+    margin:2px 0 16px;padding:0 0 14px;
+    border-bottom:1px solid #f4c6d326;
+  }
+  #queue .addrow{
+    padding:13px;margin:0 0 18px;border:1px solid #f4c6d322;
+    border-radius:12px;background:#ffffff08;
+  }
+  #queue #savemix{width:100%;min-height:42px;margin-bottom:10px}
+  #queue .add{display:flex;gap:7px}
+  #queue .add textarea{min-height:44px;height:44px;padding:10px 11px;font-size:13px}
+  #queue .add button{min-height:44px;padding:0 14px}
+  #queue h3{
+    margin:20px 0 8px;padding-left:2px;
+    color:#d8aab7;font-size:11px;letter-spacing:.12em;
+    text-transform:uppercase;
+  }
+  #queue li{gap:8px;padding:9px 7px;border-top-color:#ffffff0c;border-radius:9px}
+  #queue li.now{background:linear-gradient(90deg,#e0183c2b,#e0183c0b);border:1px solid #e0183c35}
+  #queue .song{gap:11px;font-size:13px}
+  #queue .song .thumb{width:76px;border-radius:7px;overflow:hidden}
+  #queue .song .name{font-weight:600;-webkit-line-clamp:2}
+  #queue .song .by{font-size:11px}
+  #queue .icon{width:34px;min-width:34px}
+  #bar{
+    background:linear-gradient(100deg,#2a0d19f5,#1b0912f2);
+    border-top:1px solid #f4c6d333;
+    box-shadow:0 -12px 40px #0006;
+  }
+  #bar .seek{gap:14px}
+  #bar #seek{accent-color:#ff4264}
+  #binfo .thumb{width:64px;border-radius:7px;overflow:hidden}
+  #binfo .name{font-size:14px;font-weight:700}
+  #binfo .by{font-size:12px}
+  #bar .trans{gap:8px}
+  #bar .side{gap:4px}
+}
+@media (max-width:760px){
+  #watch .stage{background:radial-gradient(ellipse at 50% 50%,#51203333,transparent 70%),#080609}
+  #watch .screen{box-shadow:0 10px 35px #0008}
+  #queue,#lyric{border-top:1px solid #f4c6d326}
+}
+
 </style>
 </head>
 <body>
