@@ -1794,6 +1794,7 @@ function clear() {
   running = false;
 }
 function stop() {
+  syncNativePlayback('none');
   if (playing && $('panel').hidden) mark();
   clear();
   playing = current = null;
@@ -1828,6 +1829,18 @@ const errors = {
 };
 errors[150] = errors[101];
 
+function syncNativePlayback(state = running ? 'playing' : 'paused') {
+  const native = window.OnlyVideoNative;
+  if (!native?.updatePlayback) return;
+  const active = !!current && state !== 'none';
+  const t = track();
+  const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
+  try {
+    native.updatePlayback(active, state === 'playing',
+      t?.title || playing?.name || '영상만', t?.by || '', artwork,
+      Math.round(len() * 1000), Math.round(pos() * 1000));
+  } catch {}
+}
 function onState(state) {
   if (state === 1) {
     fails = 0;
@@ -1839,6 +1852,7 @@ function onState(state) {
     if (t?.title) document.title = t.title;
   }
   if (state === 1 || state === 2) hold(state === 1);
+  syncNativePlayback(state === 1 ? 'playing' : state === 2 ? 'paused' : 'none');
   if (state === 2) mark();
   if (state !== 0) return;
   // 끝나면 추천 영상이 뜨기 전에 다음 곡으로 넘기거나 플레이어를 치운다
@@ -2357,6 +2371,14 @@ for (const k of ['online', 'offline']) addEventListener(k, () => { redraw(); dra
 addEventListener('hashchange', route);
 matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintBar);
 $('local').hidden = onWeb;
+window.__onlyVideoNativeAction = (action, positionMs = 0) => {
+  if (action === 'play') { if (!running) toggle(); }
+  else if (action === 'pause') pause();
+  else if (action === 'next') step(1);
+  else if (action === 'previous') step(-1);
+  else if (action === 'seek') seekTo(Math.max(0, Number(positionMs) || 0) / 1000);
+};
+
 route();
 sweep().catch(() => {});
 
