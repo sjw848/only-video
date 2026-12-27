@@ -221,7 +221,11 @@ li.drag{position:relative;z-index:1;background:#4a1c2b;border-radius:6px}
 #queue .add textarea{flex-basis:150px}
 body.watching.sound #watch{background:none}
 body.watching.sound #nav{display:none}
-body.small #watch{inset:auto 16px calc(var(--bar) + var(--tabs) + var(--safe) + 12px) auto;width:362px;height:204px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--seat),0 12px 50px #000c}
+body.small #watch{inset:auto 16px calc(var(--bar) + var(--tabs) + var(--safe) + 12px) auto;width:min(362px,calc(100vw - 32px));height:auto;aspect-ratio:16/9;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--seat),0 12px 50px #000c;background:#000}
+body.small #watch .stage{display:block;width:100%;height:100%;padding:0!important;overflow:hidden;background:#000}
+body.small #watch #screen,body.small #watch #film{display:block;width:100%;height:100%;aspect-ratio:16/9;object-fit:contain}
+body.small #watch #screen iframe{display:block;width:100%!important;height:100%!important}
+body.small #watch .panel,body.small #watch #art{display:none!important}
 body.small #watch .screen{--ratio:1.7778!important}
 body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 #lyric h2{margin-bottom:2px}
