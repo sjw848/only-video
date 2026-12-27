@@ -228,6 +228,15 @@ body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 
 
 /* 재생 막대 */
+#eqpanel{position:fixed;z-index:6;left:50%;bottom:calc(var(--bar) + var(--safe) + 10px);transform:translateX(-50%);width:min(680px,calc(100% - 24px));padding:16px;border:1px solid var(--line);border-radius:12px;background:#35121ff5;box-shadow:0 12px 40px #0009;backdrop-filter:blur(18px)}
+#eqpanel header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+#eqpanel header strong{font-size:18px;margin-right:auto}
+#eqpanel header button{min-height:36px;padding:0 12px}
+.eqbands{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.eqbands label{display:grid;gap:8px;text-align:center;font-size:13px;color:var(--dim)}
+.eqbands input{width:100%;accent-color:var(--red);padding:0;border:0;background:none;touch-action:pan-y}
+.eqbands output{font-variant-numeric:tabular-nums;color:var(--ink)}
+@media(max-width:560px){.eqbands{gap:6px}.eqbands label{font-size:11px}.eqbands input{height:130px;writing-mode:vertical-lr;direction:rtl;appearance:slider-vertical}}
 #bar{position:fixed;z-index:5;inset:auto 0 0;height:calc(var(--bar) + var(--safe));padding:4px 16px var(--safe);display:grid;grid-template:28px 1fr/minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"seek seek seek" "info trans side";align-items:center;column-gap:16px;background:var(--glass);box-shadow:0 -1px 0 var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .seek{grid-area:seek;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 #seek{flex:1;height:28px;margin:0;padding:0;border:0;background:none;accent-color:var(--red);cursor:pointer}
@@ -270,7 +279,7 @@ dialog::backdrop{background:#000b}
   .lane .card{flex-basis:146px}
   #bar{padding:0 8px 0 10px;height:var(--bar);grid-template:1fr/minmax(0,1fr) auto auto;grid-template-areas:"info trans side";column-gap:2px}
   body:not(.watching) #bar{bottom:calc(var(--tabs) + var(--safe));background:linear-gradient(90deg,var(--red) var(--p,0%),var(--seat) 0) 0 0/100% 3px no-repeat var(--glass)}
-  body:not(.watching) :is(.seek,#mix,#prev,#loop,#like,#dots,#lbtn,#qbtn,#fold){display:none}
+  body:not(.watching) :is(.seek,#mix,#prev,#loop,#like,#dots,#lbtn,#eqbtn,#qbtn,#fold){display:none}
   body:not(.watching) #play{width:44px;height:44px}
   body.watching #bar{bottom:0;height:calc(var(--bar) + var(--safe));padding:8px 14px var(--safe);grid-template:52px 34px 1fr/minmax(0,1fr) auto;grid-template-areas:"info side" "seek seek" "trans trans"}
   body.watching .trans{justify-content:space-between;padding-inline:4px}
@@ -485,6 +494,17 @@ dialog::backdrop{background:#000b}
   </aside>
 </main>
 
+<section id="eqpanel" aria-label="이퀄라이저 설정" hidden>
+  <header><strong>이퀄라이저</strong><span class="dim" id="eqhint">내 파일 재생에 적용</span><button type="button" class="quiet" id="eqreset">초기화</button><button type="button" class="quiet" id="eqclose">닫기</button></header>
+  <div class="eqbands">
+    <label>저음 60Hz<input type="range" min="-12" max="12" step="1" value="0" data-eq="0"><output>0 dB</output></label>
+    <label>중저음 250Hz<input type="range" min="-12" max="12" step="1" value="0" data-eq="1"><output>0 dB</output></label>
+    <label>중음 1kHz<input type="range" min="-12" max="12" step="1" value="0" data-eq="2"><output>0 dB</output></label>
+    <label>중고음 4kHz<input type="range" min="-12" max="12" step="1" value="0" data-eq="3"><output>0 dB</output></label>
+    <label>고음 12kHz<input type="range" min="-12" max="12" step="1" value="0" data-eq="4"><output>0 dB</output></label>
+  </div>
+</section>
+
 <section id="bar" aria-label="지금 나오는 노래" hidden>
   <div class="seek"><span id="tnow">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="재생 위치"><span id="tend">0:00</span></div>
   <button type="button" id="binfo"><span class="thumb" id="bart"></span><span class="meta"><span class="name" id="bname"></span><span class="by" id="bby"></span></span></button>
@@ -499,6 +519,7 @@ dialog::backdrop{background:#000b}
     <button type="button" class="icon" id="like"></button>
     <button type="button" class="icon" id="dots" aria-label="더 보기" title="더 보기"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/></svg></button>
     <button type="button" class="icon" id="lbtn" aria-label="가사" title="가사" aria-controls="lyric"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5"/></svg></button>
+    <button type="button" class="icon" id="eqbtn" aria-label="이퀄라이저" title="이퀄라이저">EQ</button>
     <button type="button" class="icon" id="qbtn" aria-label="곡 목록" title="곡 목록" aria-controls="queue"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
     <button type="button" class="icon" id="fold"></button>
     <button type="button" class="icon" id="stop" aria-label="그만 듣기" title="그만 듣기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -1774,6 +1795,7 @@ function paintBar() {
   $('lyric').hidden = !word;
   $('watch').classList.toggle('open', open || word);
   $('lbtn').hidden = !words;
+  $('eqbtn').hidden = !t?.file;
   $('lbtn').className = 'icon ' + (word ? 'on' : '');
   $('lbtn').setAttribute('aria-expanded', word);
   drawWords(t);
@@ -1782,6 +1804,74 @@ function paintBar() {
   $('qbtn').setAttribute('aria-expanded', open);
 }
 const media = () => $(current?.video ? 'film' : 'audio');
+// 로컬 파일 전용 5밴드 EQ. 유튜브 iframe 오디오는 브라우저 보안 경계 밖이라 처리하지 않는다.
+const EQ_KEY = 'only-video.eq.v1';
+const EQ_DEFAULT = [0, 0, 0, 0, 0];
+let eqValues = read(EQ_KEY, EQ_DEFAULT);
+if (!Array.isArray(eqValues) || eqValues.length !== 5) eqValues = [...EQ_DEFAULT];
+eqValues = eqValues.map(v => Math.max(-12, Math.min(12, Number(v) || 0)));
+let eqContext = null;
+const eqGraphs = new WeakMap();
+function ensureEqualizer(element) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    if (!eqContext) eqContext = new Ctx();
+    let graph = eqGraphs.get(element);
+    if (!graph) {
+      const source = eqContext.createMediaElementSource(element);
+      const filters = [
+        Object.assign(eqContext.createBiquadFilter(), { type: 'lowshelf', frequency: 60 }),
+        Object.assign(eqContext.createBiquadFilter(), { type: 'peaking', frequency: 250, Q: 1 }),
+        Object.assign(eqContext.createBiquadFilter(), { type: 'peaking', frequency: 1000, Q: 1 }),
+        Object.assign(eqContext.createBiquadFilter(), { type: 'peaking', frequency: 4000, Q: 1 }),
+        Object.assign(eqContext.createBiquadFilter(), { type: 'highshelf', frequency: 12000 })
+      ];
+      source.connect(filters[0]);
+      for (let i = 0; i < filters.length - 1; i++) filters[i].connect(filters[i + 1]);
+      filters[filters.length - 1].connect(eqContext.destination);
+      graph = { source, filters };
+      eqGraphs.set(element, graph);
+    }
+    graph.filters.forEach((filter, i) => filter.gain.setTargetAtTime(eqValues[i], eqContext.currentTime, 0.015));
+    eqContext.resume().catch(() => {});
+    return true;
+  } catch (error) {
+    console.warn('Equalizer unavailable:', error);
+    return false;
+  }
+}
+function paintEqualizer() {
+  document.querySelectorAll('[data-eq]').forEach(input => {
+    const i = Number(input.dataset.eq), value = eqValues[i];
+    input.value = String(value);
+    input.nextElementSibling.value = value + ' dB';
+    input.nextElementSibling.textContent = value + ' dB';
+  });
+}
+document.querySelectorAll('[data-eq]').forEach(input => input.addEventListener('input', () => {
+  const i = Number(input.dataset.eq);
+  eqValues[i] = Number(input.value);
+  write(EQ_KEY, eqValues);
+  paintEqualizer();
+  const graph = current?.file ? eqGraphs.get(media()) : null;
+  if (graph && eqContext) graph.filters[i].gain.setTargetAtTime(eqValues[i], eqContext.currentTime, 0.015);
+}));
+$('eqbtn').addEventListener('click', () => {
+  if (!current?.file) return;
+  paintEqualizer();
+  $('eqhint').textContent = ensureEqualizer(media()) ? '내 파일 재생에 적용 중' : '이 브라우저에서 오디오 효과를 사용할 수 없음';
+  $('eqpanel').hidden = !$('eqpanel').hidden;
+});
+$('eqclose').addEventListener('click', () => { $('eqpanel').hidden = true; });
+$('eqreset').addEventListener('click', () => {
+  eqValues = [...EQ_DEFAULT];
+  write(EQ_KEY, eqValues);
+  paintEqualizer();
+  const graph = current?.file ? eqGraphs.get(media()) : null;
+  if (graph && eqContext) graph.filters.forEach(filter => filter.gain.setTargetAtTime(0, eqContext.currentTime, 0.015));
+});
+paintEqualizer();
 const pl = () => !current?.file && holder?.ready ? holder.player : null;
 const pos = () => { try { return (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
 const len = () => { try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
@@ -2050,6 +2140,7 @@ async function playFile(v) {
   if (current !== v) return;
   if (!x.url) { urls.delete(v.id); return onError('file'); }
   a.src = x.url;
+  ensureEqualizer(a);
   if (v.start) a.currentTime = v.start;
   a.play().catch(() => hold(false));
   const next = upNext[0] || playing.tracks.find(t => t.v === (q => q[(q.indexOf(anchor) + 1) % q.length])(order()));
