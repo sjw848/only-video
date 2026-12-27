@@ -1765,7 +1765,7 @@ function remember(t) {
 /* ---------- 플레이어 ---------- */
 // playing: 지금 듣는 목록. one이면 링크 하나, mix면 유튜브 믹스나 재생목록
 // anchor: 목록에서 마지막으로 튼 곡. '다음에 재생'으로 끼워 넣은 곡이 끝나면 여기서 이어 간다
-let holder = null, current = null, playing = null, anchor = '', upNext = [], turn = 0, api = null, mixed = [], fails = 0, failed = [], retry = null;
+let holder = null, current = null, playing = null, anchor = '', upNext = [], turn = 0, api = null, mixed = [], fails = 0, failed = [], retry = null, networkWasPlaying = false;
 
 function loadApi() {
   return api ||= new Promise((ok, fail) => {
@@ -1895,7 +1895,7 @@ async function play(v) {
     return;
   }
   const first = v.id;
-  build({ videoId: first, start: v.start || 0 }, me => { if (current.file) me.player.stopVideo(); else if (current.id !== first) play(current); });
+  build({ videoId: first, start: v.start || 0 }, me => { if (!current || current.file) me.player.stopVideo(); else if (current.id !== first) play(current); });
 }
 // 내 파일은 유튜브 플레이어 대신 브라우저의 재생기로 튼다
 async function playFile(v) {
@@ -2370,7 +2370,46 @@ addEventListener('storage', e => {
   if (openList) openList = lists.find(l => l.id === openList.id) || null;
   if (page === 'listpage' && !openList) go('library'); else redraw();
 });
-for (const k of ['online', 'offline']) addEventListener(k, () => { redraw(); drawQueue(); if (k === 'online' && page === 'hot') wantChart(tab); });
+// 네트워크가 끊기기 직전 재생 중이었는지 기억해, 연결 복구 후에만 재개한다.
+addEventListener('offline', () => {
+  networkWasPlaying = !!(playing && current && running);
+  if ($('panel').hidden) mark();
+  redraw();
+  drawQueue();
+});
+addEventListener('online', () => {
+  redraw();
+  drawQueue();
+  if (page === 'hot') wantChart(tab);
+  if (!networkWasPlaying) return;
+  const expected = current;
+  setTimeout(() => {
+    if (!networkWasPlaying || !expected || current !== expected || !playing || expected.file || !holder?.ready) {
+      networkWasPlaying = false;
+      return;
+    }
+    networkWasPlaying = false;
+    try {
+      const player = pl();
+      if (player?.getPlayerState?.() !== 1) {
+        player?.seekTo?.(pos(), true);
+        player?.playVideo?.();
+      }
+    } catch {}
+  }, 900);
+});
+// 앱 전환·화면 숨김 시 현재 위치를 저장한다. 숨김 자체로 재생을 중단하지 않는다.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if ($('panel').hidden) mark();
+    syncNativePlayback();
+  } else if (playing && current) {
+    syncNativePlayback();
+  }
+});
+addEventListener('pagehide', () => {
+  if ($('panel').hidden) mark();
+});
 addEventListener('hashchange', route);
 matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintBar);
 $('local').hidden = onWeb;
