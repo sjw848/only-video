@@ -975,29 +975,44 @@ function chartSongs(id) {
 }
 // 플레이어에 재생목록을 걸기만 하고 틀지는 않은 채 곡 번호를 받는다. 듣던 노래는 그대로 나온다
 async function fetchChart(id) {
-  const YT = await loadApi(), box = document.createElement('div');
-  $('loader').replaceChildren(box);
+  const YT = await loadApi();
+  // 플레이어를 hidden 로딩 영역 안에 넣으면 YouTube iframe이 초기화되지 않을 수 있어,
+  // 화면 밖의 실제 DOM 영역에서 재생목록을 읽는다.
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:200px;overflow:hidden;';
+  document.body.append(box);
   let player;
   try {
     await new Promise((ok, no) => {
-      const timer = setTimeout(no, 12000);
+      let settled = false;
+      const finish = (fn, value) => { if (settled) return; settled = true; clearTimeout(timer); fn(value); };
+      const timer = setTimeout(() => finish(no, new Error('YouTube 플레이어 준비 시간 초과')), 20000);
       const vars = { playsinline: 1, rel: 0 };
       if (onWeb) { vars.origin = location.origin; vars.widget_referrer = location.href.split('#')[0]; }
-      player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); try { const frame = player.getIframe(); frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); } catch {} ok(); } } });
+      player = new YT.Player(box, {
+        width: '320', height: '200', playerVars: vars,
+        events: {
+          onReady: () => {
+            try { const frame = player.getIframe(); frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); } catch {}
+            finish(ok);
+          },
+          onError: e => finish(no, new Error('YouTube 재생목록 오류: ' + e.data))
+        }
+      });
     });
     player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
     let got = null;
-    for (let i = 0; i < 100 && !got?.length; i++) {
-      await new Promise(ok => setTimeout(ok, 100));
+    for (let i = 0; i < 150 && !got?.length; i++) {
+      await new Promise(ok => setTimeout(ok, 200));
       got = player.getPlaylist?.();
     }
-    if (!got?.length) throw new Error(id);
+    if (!got?.length) throw new Error('재생목록에서 곡 목록을 받지 못했습니다: ' + id);
     charts[id] = { at: Date.now(), tracks: [...new Set(got)].map(asTrack) };
     askAll(charts[id].tracks);
     keepCharts();
   } finally {
     try { player?.destroy(); } catch {}
-    $('loader').replaceChildren();
+    box.remove();
   }
 }
 // 한 플레이어에 목록을 두 번 걸면 두 번째가 안 바뀌어서, 순위마다 플레이어를 새로 만든다
