@@ -464,7 +464,7 @@ dialog::backdrop{background:#000b}
   <header style="margin-top:36px"><h2 id="allt"></h2><button type="button" class="quiet" id="allmix">섞어서 재생</button></header>
   <p class="dim" id="allnone">플레이리스트에 담거나 좋아요를 누른 노래가 여기에 모여요.</p>
   <ol id="all"></ol>
-  <div class="row" style="margin-top:28px"><button type="button" class="quiet" id="kopen"></button><button type="button" class="quiet" id="forget">최근 들은 기록 지우기</button></div>
+  <div class="row" style="margin-top:28px"><button type="button" class="quiet" id="forget">최근 들은 기록 지우기</button></div>
 </main>
 
 <main class="page" id="down" hidden>
@@ -1446,7 +1446,6 @@ function drawConnect() {
 }
 function paintKey() {
   $('link').placeholder = ykey ? '유튜브에서 노래 찾기 · 링크 붙여넣기' : '유튜브 링크 붙여넣기 · 내 노래 찾기';
-  $('kopen').textContent = ykey ? '유튜브 검색 연결 관리' : '유튜브 검색 연결하기';
 }
 $('kform').addEventListener('submit', async e => {
   e.preventDefault();
@@ -1475,7 +1474,6 @@ $('kdrop').addEventListener('click', () => {
   toast('이 기기에서 키를 지웠어요.');
 });
 $('kcopy').addEventListener('click', () => navigator.clipboard?.writeText($('khost').textContent).then(() => toast('복사했어요.'), () => toast('복사하지 못했어요. 직접 적어 주세요.')));
-$('kopen').addEventListener('click', () => go('connect'));
 paintKey();
 
 /* ---------- 알림과 메뉴 ---------- */
