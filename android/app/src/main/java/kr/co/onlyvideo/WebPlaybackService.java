@@ -6,6 +6,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.media.AudioManager;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
@@ -29,6 +33,7 @@ public class WebPlaybackService extends Service {
     private boolean playing;
     private long durationMs;
     private long positionMs;
+    private BroadcastReceiver noisyReceiver;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -47,6 +52,20 @@ public class WebPlaybackService extends Service {
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent content = PendingIntent.getActivity(this, 1, open, pendingFlags());
         mediaSession.setSessionActivity(content);
+        noisyReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction()) && playing) {
+                    playing = false;
+                    BackgroundWebViewHolder.dispatch("pause", 0);
+                    updateSession();
+                    try { startForeground(NOTIFICATION_ID, buildNotification()); } catch (Exception ignored) {}
+                }
+            }
+        };
+        IntentFilter noisyFilter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(noisyReceiver, noisyFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(noisyReceiver, noisyFilter);
+
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OnlyVideo:WebPlayback");
         wakeLock.setReferenceCounted(false);
@@ -164,6 +183,10 @@ public class WebPlaybackService extends Service {
     }
 
     @Override public void onDestroy() {
+        if (noisyReceiver != null) {
+            try { unregisterReceiver(noisyReceiver); } catch (Exception ignored) {}
+            noisyReceiver = null;
+        }
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         if (mediaSession != null) {
             mediaSession.setActive(false);
