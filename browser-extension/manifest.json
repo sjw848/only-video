@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "영상만 웹 보호",
+  "version": "1.0.0",
+  "description": "일반 웹사이트의 일부 광고·추적 요청을 차단하는 브라우저 확장 프로그램입니다.",
+  "permissions": [
+    "declarativeNetRequest",
+    "storage",
+    "activeTab",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "영상만 웹 보호"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "basic_filters",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}
