@@ -983,7 +983,7 @@ async function fetchChart(id) {
       const timer = setTimeout(no, 12000);
       const vars = { playsinline: 1, rel: 0 };
       if (onWeb) { vars.origin = location.origin; vars.widget_referrer = location.href.split('#')[0]; }
-      player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); ok(); } } });
+      player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); try { const frame = player.getIframe(); frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); } catch {} ok(); } } });
     });
     player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
     let got = null;
@@ -2518,7 +2518,7 @@ async function build({ videoId, start = 0, quiet = false }, ready) {
   const box = document.createElement('div'), me = holder = { ready: false, quiet };
   $('screen').append(box);
   const vars = { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, start };
-  if (onWeb) vars.origin = location.origin;
+  if (onWeb) { vars.origin = location.origin; vars.widget_referrer = location.href.split('#')[0]; }
   me.player = new YT.Player(box, {
     width: '100%', height: '100%', ...(videoId && { videoId }), playerVars: vars,
     events: {
