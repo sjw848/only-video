@@ -889,8 +889,8 @@ async function sweep() {
 // 유튜브는 정보 보기와 재생만 한다. 다운로드는 공개 라이선스가 확인된 영상과
 // 사용자가 직접 만들었거나 허락받았다고 확인한 파일 주소에서만 한다.
 const SAVED = 'saved', TUBE = /(^|\.)(youtube(-nocookie)?\.com|youtu\.be|googlevideo\.com|ytimg\.com|youtubekids\.com)$/i;
-const MEDIA = /\.(mp3|m4a|aac|wav|ogg|flac|mp4|m4v|mov|webm)$/i;
-const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/flac': 'flac', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+const MEDIA = /\.(mp3|m4a|aac|wav|ogg|ogv|flac|mp4|m4v|mov|webm)$/i;
+const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/flac': 'flac', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/ogg': 'ogv', 'application/ogg': 'ogv', 'video/quicktime': 'mov' };
 const webUrl = text => { try { const u = new URL(text.trim()); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
 const mb = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'GB' : n >= 1e5 ? (n / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1e3)) + 'KB';
 const each = (v, fn) => lists.forEach(l => l.tracks.forEach(t => { if (t.v === v) fn(t); }));
@@ -960,7 +960,11 @@ function about(text) {
   if (TUBE.test(u.hostname)) return aboutTube(text);
   let m = /(^|\.)archive\.org$/i.test(u.hostname) && u.pathname.match(/^\/(?:details|download|embed)\/([\w.-]+)\/?(.*)$/);
   if (m) return aboutArchive(m[1], decodeURIComponent(m[2]));
-  m = /(^|\.)(wikimedia|wikipedia)\.org$/i.test(u.hostname) && decodeURIComponent(u.pathname).match(/^\/wiki\/(?:File|파일|Image|그림):(.+)$/i);
+  const wikiPath = decodeURIComponent(u.pathname);
+  m = /(^|\.)(wikimedia|wikipedia)\.org$/i.test(u.hostname) && (
+    wikiPath.match(/^\/wiki\/(?:File|파일|Image|그림):(.+)$/i) ||
+    wikiPath.match(/^\/wiki\/Special:Redirect\/file\/(.+)$/i)
+  );
   if (m) return aboutCommons('File:' + m[1]);
   return aboutFile(u);
 }
