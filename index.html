@@ -957,53 +957,53 @@ function addForm(form, box, msg, getList, after) {
 /* ---------- 유튜브 인기 음악 순위 ---------- */
 // 유튜브가 공식으로 올리는 대한민국 순위 재생목록. 번호는 music.youtube.com/charts 에서 확인했다
 const CHART = {
-  hot: { name: '인기곡', note: '대한민국 인기곡 Top 100 재생목록이에요. YouTube Music의 공식 차트 재생목록을 불러옵니다.', from: ['daily'] },
-  daily: { name: '인기곡', note: '대한민국 인기곡 Top 100 재생목록이에요.', list: 'PL4fGSI1pDJn6jXS_Tv_N9B8Z0HTRVJE0m', internal: true },
-  weekly: { name: '이번 주 인기 뮤직비디오', note: '이번 주 대한민국에서 많이 본 뮤직비디오 순위예요.', list: 'PL4fGSI1pDJn5S09aId3dUGp40ygUqmPGc' },
+  hot: { name: '급상승', note: '오늘 순위에는 올랐는데 이번 주 TOP 100에는 아직 없는, 지금 막 뜨는 음악 영상이에요. 숫자는 오늘 순위예요.', from: ['daily', 'weekly'] },
+  daily: { name: '오늘의 인기', note: '오늘 대한민국에서 많이 본 음악 영상 순위예요. 매일 바뀌어요.', list: 'PL4fGSI1pDJn6Q7vxp4-2ETPMtSuAPuZ8Y' },
+  weekly: { name: '이번 주 인기', note: '이번 주 대한민국에서 많이 본 뮤직비디오 순위예요.', list: 'PL4fGSI1pDJn5S09aId3dUGp40ygUqmPGc' },
   live: { name: '라이브', note: '이번 주 대한민국에서 많이 본 라이브 영상 순위예요.', list: 'PL4fGSI1pDJn6MANUMcMrfYVsDupx00ya1' }
 };
-const CKEY = 'only-video.charts', FRESH = 3 * 36e5;
-let charts = read(CKEY, {}), chartTimer, tab = 'hot', loading = null, chartError = '';   // {daily: {at, tracks}}
+const CKEY = 'only-video.charts.zipfix', FRESH = 3 * 36e5;
+let charts = read(CKEY, {}), chartTimer, tab = 'hot', loading = null, chartError = '';
 if (!charts || typeof charts !== 'object' || Array.isArray(charts)) charts = {};
 const keepCharts = () => { clearTimeout(chartTimer); chartTimer = setTimeout(() => write(CKEY, charts), 400); };
 const chartAll = () => Object.values(charts).flatMap(c => c?.tracks || []);
 const need = id => CHART[id].from || [id];
 const chartAt = id => Math.min(...need(id).map(k => charts[k]?.at || 0));
 function chartSongs(id) {
-  if (id === 'hot') return charts.daily?.tracks || [];
-  return charts[id]?.tracks || [];
+  if (id !== 'hot') return charts[id]?.tracks || [];
+  if (!charts.daily || !charts.weekly) return [];
+  const week = new Set(charts.weekly.tracks.map(t => t.v));
+  return charts.daily.tracks.filter(t => !week.has(t.v));
 }
-// 플레이어에 재생목록을 걸기만 하고 틀지는 않은 채 곡 번호를 받는다. 듣던 노래는 그대로 나온다
+// ZIP에서 정상 동작하던 방식대로 화면 안의 플레이어를 사용해 순위별 재생목록을 읽는다.
 async function fetchChart(id) {
-  const YT = await loadApi();
-  // 플레이어를 hidden 로딩 영역 안에 넣으면 YouTube iframe이 초기화되지 않을 수 있어,
-  // 화면 밖의 실제 DOM 영역에서 재생목록을 읽는다.
-  const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:200px;overflow:hidden;';
-  document.body.append(box);
+  const YT = await loadApi(), box = document.createElement('div');
+  $('loader').replaceChildren(box);
   let player;
   try {
     await new Promise((ok, no) => {
       let settled = false;
-      const finish = (fn, value) => { if (settled) return; settled = true; clearTimeout(timer); fn(value); };
-      const timer = setTimeout(() => finish(no, new Error('YouTube 플레이어 준비 시간 초과')), 20000);
+      const timer = setTimeout(() => finish(no, new Error('YouTube 플레이어 준비 시간 초과')), 12000);
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn(value);
+      };
       const vars = { playsinline: 1, rel: 0 };
-      if (onWeb) { vars.origin = location.origin; vars.widget_referrer = location.href.split('#')[0]; }
+      if (onWeb) vars.origin = location.origin;
       player = new YT.Player(box, {
-        width: '320', height: '200', playerVars: vars,
+        width: '100%', height: '100%', playerVars: vars,
         events: {
-          onReady: () => {
-            try { const frame = player.getIframe(); frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin'); } catch {}
-            finish(ok);
-          },
+          onReady: () => finish(ok),
           onError: e => finish(no, new Error('YouTube 재생목록 오류: ' + e.data))
         }
       });
     });
     player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
     let got = null;
-    for (let i = 0; i < 150 && !got?.length; i++) {
-      await new Promise(ok => setTimeout(ok, 200));
+    for (let i = 0; i < 100 && !got?.length; i++) {
+      await new Promise(ok => setTimeout(ok, 100));
       got = player.getPlaylist?.();
     }
     if (!got?.length) throw new Error('재생목록에서 곡 목록을 받지 못했습니다: ' + id);
@@ -1012,10 +1012,9 @@ async function fetchChart(id) {
     keepCharts();
   } finally {
     try { player?.destroy(); } catch {}
-    box.remove();
+    $('loader').replaceChildren();
   }
 }
-// 한 플레이어에 목록을 두 번 걸면 두 번째가 안 바뀌어서, 순위마다 플레이어를 새로 만든다
 async function fetchCharts(ids) { for (const id of ids) await fetchChart(id); }
 function wantChart(id, force) {
   const ids = need(id).filter(k => force || !charts[k] || Date.now() - charts[k].at > FRESH);
@@ -1030,7 +1029,7 @@ function wantChart(id, force) {
 }
 function drawHot() {
   const list = chartSongs(tab), at = chartAt(tab), day = new Map((charts.daily?.tracks || []).map((t, i) => [t.v, i + 1]));
-  $('chips').replaceChildren(...Object.entries(CHART).filter(([, c]) => !c.internal).map(([k, c]) => { const b = btn('', c.name, () => go(k === 'hot' ? 'hot' : 'hot=' + k)); b.setAttribute('aria-pressed', k === tab); return b; }));
+  $('chips').replaceChildren(...Object.entries(CHART).map(([k, c]) => { const b = btn('', c.name, () => go(k === 'hot' ? 'hot' : 'hot=' + k)); b.setAttribute('aria-pressed', k === tab); return b; }));
   $('hotnote').textContent = CHART[tab].note + (at ? ` ${new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 가져왔어요.` : '');
   $('loading').hidden = !loading;
   $('hotacts').hidden = !list.length;
@@ -1042,28 +1041,6 @@ function drawHot() {
     li.prepend(el('span', 'rank', tab === 'hot' ? day.get(t.v) : i + 1));
     return li;
   }));
-  // YouTube IFrame API에서 재생목록 항목을 읽지 못한 경우에도 공식 플레이어로 목록을 볼 수 있게 한다.
-  if (!list.length && chartError && tab === 'hot') {
-    const li = document.createElement('li');
-    li.className = 'chart-embed-fallback';
-    const frame = document.createElement('iframe');
-    frame.title = 'YouTube 인기 음악 재생목록';
-    frame.src = 'https://www.youtube.com/embed/videoseries?list=' + encodeURIComponent(CHART.daily.list);
-    frame.loading = 'lazy';
-    frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-    frame.allowFullscreen = true;
-    frame.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#111;';
-    li.append(frame);
-    const link = document.createElement('a');
-    link.href = 'https://www.youtube.com/playlist?list=' + encodeURIComponent(CHART.daily.list);
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = 'YouTube에서 인기곡 전체 목록 열기';
-    link.style.cssText = 'display:inline-block;margin:12px 0;';
-    li.append(link);
-    $('chart').append(li);
-  }
 }
 
 /* ---------- mp3 파일 ---------- */
