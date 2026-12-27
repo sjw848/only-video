@@ -976,7 +976,9 @@ function chartSongs(id) {
 // 플레이어에 재생목록을 걸기만 하고 틀지는 않은 채 곡 번호를 받는다. 듣던 노래는 그대로 나온다
 async function fetchChart(id) {
   const YT = await loadApi(), box = document.createElement('div');
-  $('loader').replaceChildren(box);
+  // Keep the YouTube iframe in the DOM but outside the visible viewport.
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:200px;overflow:hidden;';
+  document.body.append(box);
   let player;
   try {
     await new Promise((ok, no) => {
@@ -997,7 +999,7 @@ async function fetchChart(id) {
     keepCharts();
   } finally {
     try { player?.destroy(); } catch {}
-    $('loader').replaceChildren();
+    box.remove();
   }
 }
 // 한 플레이어에 목록을 두 번 걸면 두 번째가 안 바뀌어서, 순위마다 플레이어를 새로 만든다
