@@ -2099,6 +2099,7 @@ function paintTime(at = pos()) {
   if (!holding) $('seek').value = Math.round(p * 1000);
   $('seek').setAttribute('aria-valuetext', clock(at) + ' / ' + clock(d));
   $('bar').style.setProperty('--p', (p * 100).toFixed(1) + '%');
+  syncMediaPosition();
 }
 $('seek').addEventListener('input', () => { holding = true; $('tnow').textContent = clock($('seek').value / 1000 * len()); });
 $('seek').addEventListener('change', () => { holding = false; seekTo($('seek').value / 1000 * len()); });
@@ -2266,6 +2267,7 @@ function stop() {
   if (playing && $('panel').hidden) mark();
   clear();
   playing = current = null;
+  syncMediaSession('none');
   upNext = [];
   sleep = 0;
   $('panel').hidden = true;
@@ -2314,6 +2316,10 @@ errors[150] = errors[101];
 function syncMediaSession(state = running ? 'playing' : 'paused') {
   if (!('mediaSession' in navigator)) return;
   try { navigator.mediaSession.playbackState = state; } catch {}
+  if (state === 'none') {
+    try { navigator.mediaSession.metadata = null; navigator.mediaSession.setPositionState?.(); } catch {}
+    return;
+  }
   const t = track();
   if (t && typeof MediaMetadata !== 'undefined') {
     try {
@@ -2326,6 +2332,19 @@ function syncMediaSession(state = running ? 'playing' : 'paused') {
       });
     } catch {}
   }
+  syncMediaPosition();
+}
+function syncMediaPosition() {
+  if (!navigator.mediaSession?.setPositionState || !current) return;
+  const duration = len(), position = pos();
+  if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position)) return;
+  try {
+    navigator.mediaSession.setPositionState({
+      duration,
+      position: Math.max(0, Math.min(position, duration)),
+      playbackRate: 1
+    });
+  } catch {}
 }
 function onState(state) {
   if (state === 1) {
