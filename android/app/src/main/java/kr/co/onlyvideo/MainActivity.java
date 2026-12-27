@@ -12,6 +12,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.ViewGroup;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -19,21 +20,46 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        webView = new WebView(this);
+        webView = BackgroundWebViewHolder.obtain(this);
+        if (webView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) webView.getParent()).removeView(webView);
+        }
         setContentView(webView);
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(true);
-        webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient());
+        if (!webView.getSettings().getJavaScriptEnabled()) {
+            WebSettings settings = webView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setAllowFileAccess(false);
+            settings.setAllowContentAccess(true);
+            webView.setWebChromeClient(new WebChromeClient());
+            webView.setWebViewClient(new WebViewClient());
+            webView.loadUrl("https://sjw848.github.io/only-video/");
+        }
         webView.addJavascriptInterface(new NativeBridge(), "OnlyVideoNative");
-        webView.loadUrl("https://sjw848.github.io/only-video/");
     }
 
     public class NativeBridge {
+        @JavascriptInterface public void updatePlayback(boolean active, boolean playing,
+                String title, String artist, String artwork, long duration, long position) {
+            Intent intent = new Intent(MainActivity.this, WebPlaybackService.class);
+            intent.setAction(WebPlaybackService.ACTION_UPDATE);
+            intent.putExtra("active", active);
+            intent.putExtra("playing", playing);
+            intent.putExtra("title", title);
+            intent.putExtra("artist", artist);
+            intent.putExtra("artwork", artwork);
+            intent.putExtra("duration", duration);
+            intent.putExtra("position", position);
+            if (active) {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+                else startService(intent);
+            } else {
+                BackgroundWebViewHolder.setActivePlayback(false);
+                stopService(new Intent(MainActivity.this, WebPlaybackService.class));
+            }
+        }
+
         @JavascriptInterface public void playLocalAudio(String dataUrl, String title, String mime) {
             Intent i = new Intent(MainActivity.this, PlaybackService.class);
             i.setAction(PlaybackService.ACTION_PLAY_DATA_URL);
@@ -70,7 +96,9 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (webView != null) { webView.removeJavascriptInterface("OnlyVideoNative"); webView.destroy(); }
+        boolean preserve = BackgroundWebViewHolder.shouldPreserve();
+        if (webView != null) webView.removeJavascriptInterface("OnlyVideoNative");
+        BackgroundWebViewHolder.release(this, preserve);
         super.onDestroy();
     }
 }

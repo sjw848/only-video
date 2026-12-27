@@ -2395,7 +2395,20 @@ const errors = {
 };
 errors[150] = errors[101];
 
+function syncNativePlayback(state = running ? 'playing' : 'paused') {
+  const native = window.OnlyVideoNative;
+  if (!native?.updatePlayback) return;
+  const active = !!current && state !== 'none';
+  const t = track();
+  const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
+  try {
+    native.updatePlayback(active, state === 'playing',
+      t?.title || playing?.name || '영상만', t?.by || '', artwork,
+      Math.round(len() * 1000), Math.round(pos() * 1000));
+  } catch {}
+}
 function syncMediaSession(state = running ? 'playing' : 'paused') {
+  syncNativePlayback(state);
   if (!('mediaSession' in navigator)) return;
   // 현재 재생 항목의 미디어 세션을 등록한다. 실제 백그라운드 재생 여부는 브라우저·플랫폼 정책에 따른다.
   if (!current || state === 'none') {
@@ -3155,6 +3168,14 @@ desktopButton.addEventListener('click', () => {
   applyDesktopLayout(desktopLayout);
   try { localStorage.setItem(DESKTOP_LAYOUT_KEY, desktopLayout ? '1' : '0'); } catch {}
 });
+
+window.__onlyVideoNativeAction = (action, positionMs = 0) => {
+  if (action === 'play') { if (!running) toggle(); }
+  else if (action === 'pause') pause();
+  else if (action === 'next') step(1);
+  else if (action === 'previous') step(-1);
+  else if (action === 'seek') seekTo(Math.max(0, Number(positionMs) || 0) / 1000);
+};
 
 route();
 sweep().catch(() => {});
