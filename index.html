@@ -1739,7 +1739,7 @@ const listCard = l => card(listThumb(l), l.name, l.tracks.length ? l.tracks.leng
 /* ---------- 화면 그리기 ---------- */
 let page = 'home', openList = null, editing = false;
 function drawNav() {
-  document.querySelectorAll('#nav a[data-p]').forEach(a => { a.dataset.p === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('#nav a[data-p]').forEach(a => { a.dataset.p === (page === 'eqpage' ? 'eq' : page) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('navlists').hidden = !lists.length;
   $('navlists').replaceChildren(...lists.map(l => {
     const a = el('a', '', l.name);
@@ -2262,7 +2262,7 @@ async function playFile(v) {
 }
 for (const a of [$('audio'), $('film')]) {
   const mine = () => current?.file && a === media() && a.hasAttribute('src');
-  a.addEventListener('playing', () => { if (mine()) onState(1); });
+  a.addEventListener('playing', () => { if (mine()) { eqContext?.resume?.().catch(() => {}); onState(1); } });
   a.addEventListener('pause', () => { if (mine() && !a.ended) onState(2); });
   a.addEventListener('ended', () => { if (mine()) onState(0); });
   a.addEventListener('error', () => { if (mine()) onError('file'); });
