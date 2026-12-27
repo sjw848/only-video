@@ -2047,8 +2047,24 @@ const errors = {
 };
 errors[150] = errors[101];
 
+function syncMediaSession(state = running ? 'playing' : 'paused') {
+  if (!('mediaSession' in navigator)) return;
+  try { navigator.mediaSession.playbackState = state; } catch {}
+  const t = track();
+  if (t && typeof MediaMetadata !== 'undefined') {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: t.title || '영상만',
+        artist: t.by || '',
+        album: playing?.name || '영상만',
+        artwork: t.cover ? [{ src: t.cover, sizes: '512x512', type: 'image/jpeg' }] : []
+      });
+    } catch {}
+  }
+}
 function onState(state) {
   if (state === 1) {
+    syncMediaSession('playing');
     fails = 0;
     failed = [];
     if (bad.delete(current.id)) drawQueue();
@@ -2058,7 +2074,8 @@ function onState(state) {
     if (t?.title) document.title = t.title;
   }
   if (state === 1 || state === 2) hold(state === 1);
-  if (state === 2) mark();
+  if (state === 2) { syncMediaSession('paused'); mark(); }
+  if (state === 0) syncMediaSession('none');
   if (state !== 0) return;
   // 끝나면 추천 영상이 뜨기 전에 다음 곡으로 넘기거나 플레이어를 치운다
   running = false;
@@ -2118,7 +2135,8 @@ async function playFile(v) {
   if ('mediaSession' in navigator) {
     const art = t.cover ? await coverUrl(t.v) : '';
     if (current !== v) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.by || '', album: playing.name, artwork: art ? [{ src: art }] : [] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title || '영상만', artist: t.by || '', album: playing.name || '영상만', artwork: art ? [{ src: art, sizes: '512x512' }] : [] });
+    syncMediaSession(running ? 'playing' : 'paused');
   }
 }
 for (const a of [$('audio'), $('film')]) {
@@ -2130,8 +2148,17 @@ for (const a of [$('audio'), $('film')]) {
 }
 $('film').addEventListener('click', toggle);
 function fullScreen() { const f = $('film'); f.requestFullscreen ? f.requestFullscreen().catch(() => {}) : f.webkitEnterFullscreen?.(); }
-for (const [k, f] of [['previoustrack', () => step(-1)], ['nexttrack', () => step(1)], ['play', () => { if (!running) toggle(); }], ['pause', pause]])
-  try { navigator.mediaSession.setActionHandler(k, () => { if (playing && current?.file) { fails = 0; f(); } }); } catch {}
+for (const [k, f] of [
+  ['previoustrack', () => step(-1)],
+  ['nexttrack', () => step(1)],
+  ['play', () => { if (!running) toggle(); }],
+  ['pause', pause],
+  ['seekbackward', () => { if (current?.file) media().currentTime = Math.max(0, media().currentTime - 10); }],
+  ['seekforward', () => { if (current?.file) media().currentTime = Math.min(media().duration || Infinity, media().currentTime + 10); }],
+  ['seekto', d => { if (current?.file && Number.isFinite(d.seekTime)) media().currentTime = d.seekTime; }]
+]) {
+  try { navigator.mediaSession.setActionHandler(k, d => { if (playing && current?.file) { fails = 0; f(d || {}); } }); } catch {}
+}
 
 // 플레이어를 새로 만든다. 준비되면 ready를 부른다
 async function build({ videoId, start = 0, quiet = false }, ready) {
