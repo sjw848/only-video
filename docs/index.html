@@ -231,6 +231,11 @@ body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 /* 재생 막대 */
 #eqpanel{position:fixed;z-index:6;left:50%;bottom:calc(var(--bar) + var(--safe) + 10px);transform:translateX(-50%);width:min(680px,calc(100% - 24px));padding:16px;border:1px solid var(--line);border-radius:12px;background:#35121ff5;box-shadow:0 12px 40px #0009;backdrop-filter:blur(18px)}
 #eqpanel header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.eqgain{display:grid;grid-template-columns:auto minmax(100px,1fr) 48px;align-items:center;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.eqgain label{font-size:13px;color:var(--dim)}
+.eqgain input{width:100%;accent-color:var(--red)}
+.eqgain output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.eqgain small{grid-column:1/-1;color:var(--dim);font-size:11px}
 #eqpanel header strong{font-size:18px;margin-right:auto}
 #eqpanel header button{min-height:36px;padding:0 12px}
 .eqpresets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.eqpresets button{min-height:34px;padding:0 11px;font-size:13px}
@@ -511,6 +516,12 @@ dialog::backdrop{background:#000b}
     <label>중음 1kHz<input type="range" min="-12" max="12" step="1" value="0" data-eq="2"><output>0 dB</output></label>
     <label>중고음 4kHz<input type="range" min="-12" max="12" step="1" value="0" data-eq="3"><output>0 dB</output></label>
     <label>고음 12kHz<input type="range" min="-12" max="12" step="1" value="0" data-eq="4"><output>0 dB</output></label>
+  </div>
+  <div class="eqgain">
+    <label for="eqgain">내 파일 음량 부스트</label>
+    <input type="range" id="eqgain" min="100" max="150" step="5" value="100" aria-label="내 파일 음량 부스트">
+    <output id="eqgainvalue">100%</output>
+    <small>최대 150% · 음량을 높이면 소리가 왜곡될 수 있습니다.</small>
   </div>
 </section>
 
@@ -1830,6 +1841,12 @@ if (!Array.isArray(eqValues) || eqValues.length !== 5) eqValues = [...EQ_DEFAULT
 eqValues = eqValues.map(v => Math.max(-12, Math.min(12, Number(v) || 0)));
 let eqContext = null;
 const eqGraphs = new WeakMap();
+const EQ_GAIN_KEY = 'only-video.eq.gain.v1';
+let eqGain = Math.max(100, Math.min(150, Number(read(EQ_GAIN_KEY, 100)) || 100));
+function paintEqGain() {
+  $('eqgain').value = String(eqGain);
+  $('eqgainvalue').textContent = eqGain + '%';
+}
 function ensureEqualizer(element) {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -1845,13 +1862,16 @@ function ensureEqualizer(element) {
         Object.assign(eqContext.createBiquadFilter(), { type: 'peaking', frequency: 4000, Q: 1 }),
         Object.assign(eqContext.createBiquadFilter(), { type: 'highshelf', frequency: 12000 })
       ];
+      const master = eqContext.createGain();
       source.connect(filters[0]);
       for (let i = 0; i < filters.length - 1; i++) filters[i].connect(filters[i + 1]);
-      filters[filters.length - 1].connect(eqContext.destination);
-      graph = { source, filters };
+      filters[filters.length - 1].connect(master);
+      master.connect(eqContext.destination);
+      graph = { source, filters, master };
       eqGraphs.set(element, graph);
     }
     graph.filters.forEach((filter, i) => filter.gain.setTargetAtTime(eqValues[i], eqContext.currentTime, 0.015));
+    graph.master.gain.setTargetAtTime(eqGain / 100, eqContext.currentTime, 0.015);
     eqContext.resume().catch(() => {});
     return true;
   } catch (error) {
@@ -1894,12 +1914,26 @@ document.querySelectorAll('[data-eq-preset]').forEach(button => button.addEventL
 $('eqclose').addEventListener('click', () => { $('eqpanel').hidden = true; });
 $('eqreset').addEventListener('click', () => {
   eqValues = [...EQ_DEFAULT];
+  eqGain = 100;
   write(EQ_KEY, eqValues);
+  write(EQ_GAIN_KEY, eqGain);
   paintEqualizer();
+  paintEqGain();
   const graph = current?.file ? eqGraphs.get(media()) : null;
-  if (graph && eqContext) graph.filters.forEach(filter => filter.gain.setTargetAtTime(0, eqContext.currentTime, 0.015));
+  if (graph && eqContext) {
+    graph.filters.forEach(filter => filter.gain.setTargetAtTime(0, eqContext.currentTime, 0.015));
+    graph.master.gain.setTargetAtTime(1, eqContext.currentTime, 0.015);
+  }
 });
 paintEqualizer();
+$('eqgain').addEventListener('input', () => {
+  eqGain = Math.max(100, Math.min(150, Number($('eqgain').value) || 100));
+  write(EQ_GAIN_KEY, eqGain);
+  paintEqGain();
+  const graph = current?.file ? eqGraphs.get(media()) : null;
+  if (graph && eqContext) graph.master.gain.setTargetAtTime(eqGain / 100, eqContext.currentTime, 0.015);
+});
+paintEqGain();
 const pl = () => !current?.file && holder?.ready ? holder.player : null;
 // 재생 속도는 YouTube 공식 IFrame API와 로컬 미디어의 표준 playbackRate만 사용한다.
 const SPEED_KEY = 'only-video.speed.v1';
