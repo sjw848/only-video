@@ -2366,7 +2366,10 @@ function syncNativePlayback(state = running ? 'playing' : 'paused') {
   // YouTube 영상은 Android PiP 대상, 로컬 오디오 파일은 PiP 대상에서 제외한다.
   try { native.setVideoMode?.(active && !current?.file); } catch {}
   if (nativeLocalPlayback) {
-    try { native.setBackgroundPlaybackActive?.(active); } catch {}
+    try {
+      native.setBackgroundPlaybackActive?.(active);
+      native.updateLocalQueueNavigation?.(!$('next').disabled, !$('prev').disabled);
+    } catch {}
     return;
   }
   if (!native.updatePlayback) return;
