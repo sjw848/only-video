@@ -22,6 +22,7 @@ import java.io.IOException;
 public class MainActivity extends Activity {
     private WebView webView;
     private boolean videoMode = false;
+    private volatile boolean videoPlaying = false;
     private static final int REQUEST_FILE_CHOOSER = 9101;
     private static final int REQUEST_BACKUP_CREATE = 9102;
     private ValueCallback<Uri[]> fileChooserCallback;
@@ -113,6 +114,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void updatePlayback(boolean active, boolean playing,
                 String title, String artist, String artwork, long duration, long position) {
+            videoPlaying = active && playing && videoMode;
             Intent intent = new Intent(MainActivity.this, WebPlaybackService.class);
             intent.setAction(WebPlaybackService.ACTION_UPDATE);
             intent.putExtra("active", active);
@@ -148,13 +150,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void play() {
             startService(new Intent(MainActivity.this, PlaybackService.class).setAction(PlaybackService.ACTION_PLAY));
         }
-        @JavascriptInterface public void setVideoMode(boolean enabled) { videoMode = enabled; }
+        @JavascriptInterface public void setVideoMode(boolean enabled) {
+            videoMode = enabled;
+            if (!enabled) videoPlaying = false;
+        }
         @JavascriptInterface public void enterPip() {
-            runOnUiThread(() -> {
-                if (Build.VERSION.SDK_INT >= 26 && videoMode && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-                    enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build());
-                }
-            });
+            runOnUiThread(() -> enterPipIfAllowed());
         }
     }
 
@@ -193,11 +194,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void enterPipIfAllowed() {
+        if (Build.VERSION.SDK_INT >= 26 && videoMode && videoPlaying
+                && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            enterPictureInPictureMode(new PictureInPictureParams.Builder()
+                    .setAspectRatio(new Rational(16, 9)).build());
+        }
+    }
+
     @Override public void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (Build.VERSION.SDK_INT >= 26 && videoMode) {
-            enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build());
-        }
+        enterPipIfAllowed();
     }
 
     @Override public void onBackPressed() {
