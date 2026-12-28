@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileChooserCallback;
     private volatile OutputStream backupOutput;
     private volatile String backupWriteError;
-    private volatile OutputStream autoSnapshotOutput;
+    private volatile java.io.FileOutputStream autoSnapshotOutput;
     private volatile boolean autoSnapshotError;
 
     @Override public void onCreate(Bundle state) {
