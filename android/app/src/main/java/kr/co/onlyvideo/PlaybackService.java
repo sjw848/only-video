@@ -2,6 +2,7 @@ package kr.co.onlyvideo;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Base64;
 import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
@@ -15,6 +16,8 @@ import java.io.File;
 
 public class PlaybackService extends MediaSessionService {
     public static final String ACTION_PLAY_FILE = "kr.co.onlyvideo.PLAY_FILE";
+    // Backward compatibility for the existing JavaScript bridge.
+    public static final String ACTION_PLAY_DATA_URL = "kr.co.onlyvideo.PLAY_DATA_URL";
     public static final String ACTION_PAUSE = "kr.co.onlyvideo.PAUSE";
     public static final String ACTION_PLAY = "kr.co.onlyvideo.PLAY";
     public static final String ACTION_SEEK = "kr.co.onlyvideo.SEEK";
@@ -49,7 +52,30 @@ public class PlaybackService extends MediaSessionService {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_NOT_STICKY;
         String action = intent.getAction();
-        if (ACTION_PLAY_FILE.equals(action)) {
+        if (ACTION_PLAY_DATA_URL.equals(action)) {
+            String dataUrl = intent.getStringExtra("dataUrl");
+            String title = intent.getStringExtra("title");
+            String mime = intent.getStringExtra("mime");
+            try {
+                int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+                if (comma < 0) throw new IllegalArgumentException("Invalid audio data");
+                byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+                File file = new File(getCacheDir(), "current-media");
+                java.io.FileOutputStream out = new java.io.FileOutputStream(file, false);
+                try { out.write(bytes); out.flush(); out.getFD().sync(); } finally { out.close(); }
+                MediaMetadata metadata = new MediaMetadata.Builder()
+                        .setTitle(title == null ? "영상만" : title).build();
+                MediaItem item = new MediaItem.Builder().setUri(Uri.fromFile(file))
+                        .setMimeType(mime == null || mime.isEmpty() ? "audio/mpeg" : mime)
+                        .setMediaMetadata(metadata).build();
+                player.setMediaItem(item);
+                player.prepare();
+                player.play();
+            } catch (Exception error) {
+                BackgroundWebViewHolder.dispatch("native-error", 0);
+                stopSelf();
+            }
+        } else if (ACTION_PLAY_FILE.equals(action)) {
             String path = intent.getStringExtra("path");
             String title = intent.getStringExtra("title");
             String artist = intent.getStringExtra("artist");
