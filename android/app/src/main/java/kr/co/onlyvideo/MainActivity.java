@@ -42,6 +42,11 @@ public class MainActivity extends Activity {
     private volatile String backupWriteError;
     private volatile java.io.FileOutputStream autoSnapshotOutput;
     private volatile boolean autoSnapshotError;
+    private volatile java.io.FileOutputStream localMediaOutput;
+    private volatile File localMediaFile;
+    private volatile String localMediaTitle = "영상만", localMediaArtist = "", localMediaMime = "audio/mpeg";
+    private volatile long localMediaStartMs;
+    private volatile boolean localMediaError;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -211,6 +216,82 @@ public class MainActivity extends Activity {
                 BackgroundWebViewHolder.setActivePlayback(false);
                 stopService(new Intent(MainActivity.this, WebPlaybackService.class));
             }
+        }
+
+        @JavascriptInterface public synchronized boolean beginLocalMedia(String title, String artist, String mime, long startMs) {
+            try {
+                if (localMediaOutput != null) localMediaOutput.close();
+                File dir = new File(getCacheDir(), "native-media");
+                if (!dir.exists() && !dir.mkdirs()) return false;
+                localMediaFile = new File(dir, "current-audio");
+                localMediaOutput = new java.io.FileOutputStream(localMediaFile, false);
+                localMediaTitle = title == null ? "영상만" : title;
+                localMediaArtist = artist == null ? "" : artist;
+                localMediaMime = mime == null ? "audio/mpeg" : mime;
+                localMediaStartMs = Math.max(0, startMs);
+                localMediaError = false;
+                return true;
+            } catch (Exception error) {
+                localMediaOutput = null;
+                localMediaError = true;
+                return false;
+            }
+        }
+
+        @JavascriptInterface public synchronized boolean writeLocalMediaChunk(String encoded) {
+            if (localMediaOutput == null || localMediaError) return false;
+            try {
+                localMediaOutput.write(Base64.decode(encoded, Base64.DEFAULT));
+                return true;
+            } catch (Exception error) {
+                localMediaError = true;
+                try { localMediaOutput.close(); } catch (Exception ignored) {}
+                localMediaOutput = null;
+                return false;
+            }
+        }
+
+        @JavascriptInterface public synchronized boolean finishLocalMedia() {
+            if (localMediaOutput == null || localMediaError || localMediaFile == null) return false;
+            try {
+                localMediaOutput.flush();
+                localMediaOutput.getFD().sync();
+                localMediaOutput.close();
+                localMediaOutput = null;
+                Intent intent = new Intent(MainActivity.this, PlaybackService.class);
+                intent.setAction(PlaybackService.ACTION_PLAY_FILE);
+                intent.putExtra("path", localMediaFile.getAbsolutePath());
+                intent.putExtra("title", localMediaTitle);
+                intent.putExtra("artist", localMediaArtist);
+                intent.putExtra("mime", localMediaMime);
+                intent.putExtra("startMs", localMediaStartMs);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
+                return true;
+            } catch (Exception error) {
+                try { if (localMediaOutput != null) localMediaOutput.close(); } catch (Exception ignored) {}
+                localMediaOutput = null;
+                return false;
+            }
+        }
+
+        @JavascriptInterface public void controlLocalMedia(String action) {
+            Intent intent = new Intent(MainActivity.this, PlaybackService.class);
+            if ("pause".equals(action)) intent.setAction(PlaybackService.ACTION_PAUSE);
+            else if ("play".equals(action)) intent.setAction(PlaybackService.ACTION_PLAY);
+            else if ("stop".equals(action)) intent.setAction(PlaybackService.ACTION_STOP);
+            else return;
+            startService(intent);
+        }
+
+        @JavascriptInterface public void seekLocalMedia(long positionMs) {
+            Intent intent = new Intent(MainActivity.this, PlaybackService.class);
+            intent.setAction(PlaybackService.ACTION_SEEK);
+            intent.putExtra("positionMs", Math.max(0, positionMs));
+            startService(intent);
+        }
+
+        @JavascriptInterface public void setBackgroundPlaybackActive(boolean active) {
+            BackgroundWebViewHolder.setActivePlayback(active);
         }
 
         @JavascriptInterface public void playLocalAudio(String dataUrl, String title, String mime) {

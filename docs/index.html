@@ -2020,11 +2020,12 @@ $('spd').addEventListener('click', () => {
   toast('재생 속도 ' + playbackSpeed + '배');
 });
 paintSpeed();
-const pos = () => { try { return (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
+const pos = () => { try { return nativeLocalPlayback ? nativePosition / 1000 : (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
 const len = () => { try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
 function seekTo(s) {
   s = Math.max(0, Math.min(s, len() || s));
-  if (current?.file) media().currentTime = s; else pl()?.seekTo(s, true);
+  if (nativeLocalPlayback) window.OnlyVideoNative?.seekLocalMedia?.(Math.round(s * 1000));
+  else if (current?.file) media().currentTime = s; else pl()?.seekTo(s, true);
   paintTime(s);
 }
 let holding = false;
@@ -2039,11 +2040,11 @@ function paintTime(at = pos()) {
 $('seek').addEventListener('input', () => { holding = true; $('tnow').textContent = clock($('seek').value / 1000 * len()); });
 $('seek').addEventListener('change', () => { holding = false; seekTo($('seek').value / 1000 * len()); });
 const hold = on => { running = on; paintBar(); };
-function pause() { if (current?.file) media().pause(); else pl()?.pauseVideo?.(); }
+function pause() { if (nativeLocalPlayback) window.OnlyVideoNative?.controlLocalMedia?.('pause'); else if (current?.file) media().pause(); else pl()?.pauseVideo?.(); }
 function toggle() {
   if (!$('panel').hidden) return $('again').click();
   if (running) return pause();
-  if (current?.file) media().play().catch(() => {}); else pl()?.playVideo?.();
+  if (nativeLocalPlayback) window.OnlyVideoNative?.controlLocalMedia?.('play'); else if (current?.file) media().play().catch(() => {}); else pl()?.playVideo?.();
 }
 let beat = 0;
 setInterval(() => {
@@ -2269,6 +2270,26 @@ function remember(t) {
 // playing: 지금 듣는 목록. one이면 링크 하나, mix면 유튜브 믹스나 재생목록
 // anchor: 목록에서 마지막으로 튼 곡. '다음에 재생'으로 끼워 넣은 곡이 끝나면 여기서 이어 간다
 let holder = null, current = null, playing = null, anchor = '', upNext = [], turn = 0, api = null, mixed = [], fails = 0, failed = [], retry = null, networkWasPlaying = false;
+let nativeLocalPlayback = false, nativePosition = 0;
+async function startNativeLocalAudio(v, t, blob) {
+  const native = window.OnlyVideoNative;
+  if (!native?.beginLocalMedia || !native?.writeLocalMediaChunk || !native?.finishLocalMedia) return false;
+  const mime = blob.type || 'audio/mpeg';
+  if (!native.beginLocalMedia(t?.title || '영상만', t?.by || '', mime, Math.round((v.start || 0) * 1000))) return false;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const chunkSize = 48 * 1024;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const part = bytes.subarray(offset, Math.min(bytes.length, offset + chunkSize));
+    let binary = '';
+    for (let i = 0; i < part.length; i++) binary += String.fromCharCode(part[i]);
+    if (!native.writeLocalMediaChunk(btoa(binary))) return false;
+  }
+  if (!native.finishLocalMedia()) return false;
+  nativeLocalPlayback = true;
+  nativePosition = Math.max(0, v.start || 0) * 1000;
+  try { native.setBackgroundPlaybackActive(true); } catch {}
+  return true;
+}
 
 function loadApi() {
   return api ||= new Promise((ok, fail) => {
@@ -2290,6 +2311,11 @@ function hush(except) {
 }
 function clear() {
   turn++;
+  if (nativeLocalPlayback) {
+    try { window.OnlyVideoNative?.controlLocalMedia?.('stop'); window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {}
+    nativeLocalPlayback = false;
+    nativePosition = 0;
+  }
   hush();
   try { holder?.player.destroy(); } catch {}
   holder = null;
@@ -2339,6 +2365,10 @@ function syncNativePlayback(state = running ? 'playing' : 'paused') {
   const active = !!current && state !== 'none';
   // YouTube 영상은 Android PiP 대상, 로컬 오디오 파일은 PiP 대상에서 제외한다.
   try { native.setVideoMode?.(active && !current?.file); } catch {}
+  if (nativeLocalPlayback) {
+    try { native.setBackgroundPlaybackActive?.(active); } catch {}
+    return;
+  }
   if (!native.updatePlayback) return;
   const t = track();
   const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
@@ -2417,7 +2447,28 @@ async function playFile(v) {
   a.playbackRate = playbackSpeed;
   ensureEqualizer(a);
   if (v.start) a.currentTime = v.start;
-  a.play().catch(() => hold(false));
+  a.load();
+  // Android 앱에서는 로컬 오디오를 Media3 서비스로 넘겨 화면이 꺼져도 재생한다.
+  // 로컬 영상과 브라우저에서는 기존 HTML 미디어 플레이어를 그대로 사용한다.
+  if (!v.video && window.OnlyVideoNative?.beginLocalMedia) {
+    try {
+      const response = await fetch(x.url);
+      if (!response.ok) throw new Error('로컬 오디오를 읽지 못했어요.');
+      const blob = await response.blob();
+      if (current !== v) return;
+      if (await startNativeLocalAudio(v, t, blob)) {
+        a.addEventListener('loadedmetadata', () => paintTime(pos()), { once: true });
+      } else {
+        nativeLocalPlayback = false;
+        a.play().catch(() => hold(false));
+      }
+    } catch {
+      nativeLocalPlayback = false;
+      a.play().catch(() => hold(false));
+    }
+  } else {
+    a.play().catch(() => hold(false));
+  }
   const next = upNext[0] || playing.tracks.find(t => t.v === (q => q[(q.indexOf(anchor) + 1) % q.length])(order()));
   if (next?.file) songUrl(next.v);
   keepUrls([v.id, next?.v]);
@@ -2922,7 +2973,12 @@ addEventListener('hashchange', route);
 matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintBar);
 $('local').hidden = onWeb;
 window.__onlyVideoNativeAction = (action, positionMs = 0) => {
-  if (action === 'play') { if (!running) toggle(); }
+  if (action === 'native-playing') { nativeLocalPlayback = true; nativePosition = Math.max(0, Number(positionMs) || 0); hold(true); }
+  else if (action === 'native-paused') { nativePosition = Math.max(0, Number(positionMs) || 0); hold(false); }
+  else if (action === 'native-progress') { nativePosition = Math.max(0, Number(positionMs) || 0); if (running) paintTime(pos()); }
+  else if (action === 'native-ended') { nativePosition = Math.max(0, Number(positionMs) || 0); nativeLocalPlayback = false; try { window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {} onState(0); }
+  else if (action === 'native-error') { nativeLocalPlayback = false; try { window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {} onError('file'); }
+  else if (action === 'play') { if (!running) toggle(); }
   else if (action === 'pause') pause();
   else if (action === 'next') step(1);
   else if (action === 'previous') step(-1);
