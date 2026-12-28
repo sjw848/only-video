@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import androidx.documentfile.provider.DocumentFile;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.PeriodicWorkRequest;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
 public class MainActivity extends Activity {
@@ -162,7 +163,15 @@ public class MainActivity extends Activity {
                 File dir = new File(getFilesDir(), "automatic-backup");
                 File temp = new File(dir, "snapshot.tmp"), ready = new File(dir, "snapshot.json");
                 if (ready.exists() && !ready.delete()) return false;
-                return temp.renameTo(ready);
+                boolean saved = temp.renameTo(ready);
+                if (saved) {
+                    SharedPreferences prefs = getSharedPreferences(AUTO_BACKUP_PREFS, MODE_PRIVATE);
+                    if (prefs.getBoolean("run_initial", false)) {
+                        prefs.edit().putBoolean("run_initial", false).apply();
+                        WorkManager.getInstance(MainActivity.this).enqueueUniqueWork("only-video-auto-backup-initial", androidx.work.ExistingWorkPolicy.REPLACE, new OneTimeWorkRequest.Builder(AutomaticBackupWorker.class).build());
+                    }
+                }
+                return saved;
             } catch (Exception error) { try { if (autoSnapshotOutput != null) autoSnapshotOutput.close(); } catch (Exception ignored) {} autoSnapshotOutput = null; return false; }
         }
 
@@ -258,7 +267,7 @@ public class MainActivity extends Activity {
                 try {
                     int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                     getContentResolver().takePersistableUriPermission(tree, flags);
-                    getSharedPreferences(AUTO_BACKUP_PREFS, MODE_PRIVATE).edit().putString("tree_uri", tree.toString()).apply();
+                    getSharedPreferences(AUTO_BACKUP_PREFS, MODE_PRIVATE).edit().putString("tree_uri", tree.toString()).putBoolean("run_initial", true).apply();
                     PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(AutomaticBackupWorker.class, 24, TimeUnit.HOURS).build();
                     WorkManager.getInstance(this).enqueueUniquePeriodicWork(AUTO_BACKUP_WORK, ExistingPeriodicWorkPolicy.UPDATE, request);
                     notifyAutoBackupFolder(true);
