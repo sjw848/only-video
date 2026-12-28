@@ -279,7 +279,7 @@ dialog::backdrop{background:#000b}
   .lane .card{flex-basis:146px}
   #bar{padding:0 8px 0 10px;height:var(--bar);grid-template:1fr/minmax(0,1fr) auto auto;grid-template-areas:"info trans side";column-gap:2px}
   body:not(.watching) #bar{bottom:calc(var(--tabs) + var(--safe));background:linear-gradient(90deg,var(--red) var(--p,0%),var(--seat) 0) 0 0/100% 3px no-repeat var(--glass)}
-  body:not(.watching) :is(.seek,#mix,#prev,#loop,#like,#dots,#lbtn,#eqbtn,#qbtn,#fold){display:none}
+  body:not(.watching) :is(.seek,#mix,#prev,#loop,#like,#dots,#lbtn,#eqbtn,#spd,#qbtn,#fold){display:none}
   body:not(.watching) #play{width:44px;height:44px}
   body.watching #bar{bottom:0;height:calc(var(--bar) + var(--safe));padding:8px 14px var(--safe);grid-template:52px 34px 1fr/minmax(0,1fr) auto;grid-template-areas:"info side" "seek seek" "trans trans"}
   body.watching .trans{justify-content:space-between;padding-inline:4px}
@@ -520,6 +520,7 @@ dialog::backdrop{background:#000b}
     <button type="button" class="icon" id="dots" aria-label="더 보기" title="더 보기"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/></svg></button>
     <button type="button" class="icon" id="lbtn" aria-label="가사" title="가사" aria-controls="lyric"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5"/></svg></button>
     <button type="button" class="icon" id="eqbtn" aria-label="이퀄라이저" title="이퀄라이저">EQ</button>
+     <button type="button" class="icon" id="spd" aria-label="재생 속도" title="재생 속도">1×</button>
     <button type="button" class="icon" id="qbtn" aria-label="곡 목록" title="곡 목록" aria-controls="queue"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
     <button type="button" class="icon" id="fold"></button>
     <button type="button" class="icon" id="stop" aria-label="그만 듣기" title="그만 듣기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -1874,6 +1875,38 @@ $('eqreset').addEventListener('click', () => {
 });
 paintEqualizer();
 const pl = () => !current?.file && holder?.ready ? holder.player : null;
+// 재생 속도는 YouTube 공식 IFrame API와 로컬 미디어의 표준 playbackRate만 사용한다.
+const SPEED_KEY = 'only-video.speed.v1';
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+let playbackSpeed = Number(read(SPEED_KEY, 1));
+if (!SPEEDS.includes(playbackSpeed)) playbackSpeed = 1;
+function paintSpeed() {
+  $('spd').textContent = playbackSpeed + '×';
+  $('spd').title = '재생 속도 ' + playbackSpeed + '배';
+  $('spd').setAttribute('aria-label', '재생 속도 ' + playbackSpeed + '배');
+}
+function applyPlaybackSpeed() {
+  try {
+    if (current?.file) media().playbackRate = playbackSpeed;
+    else {
+      const player = pl();
+      if (player?.setPlaybackRate) {
+        const supported = player.getAvailablePlaybackRates?.() || [1];
+        const chosen = supported.reduce((best, value) => Math.abs(value - playbackSpeed) < Math.abs(best - playbackSpeed) ? value : best, supported[0] || 1);
+        player.setPlaybackRate(chosen);
+      }
+    }
+  } catch (error) { console.warn('Playback speed unavailable:', error); }
+}
+$('spd').addEventListener('click', () => {
+  const i = SPEEDS.indexOf(playbackSpeed);
+  playbackSpeed = SPEEDS[(i + 1) % SPEEDS.length];
+  write(SPEED_KEY, playbackSpeed);
+  paintSpeed();
+  applyPlaybackSpeed();
+  toast('재생 속도 ' + playbackSpeed + '배');
+});
+paintSpeed();
 const pos = () => { try { return (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
 const len = () => { try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
 function seekTo(s) {
@@ -2132,6 +2165,7 @@ function onState(state) {
     if (t && !current.seen) { current.seen = true; remember(t); }
     if (t?.title) document.title = t.title;
     if (t && !current.file) requestYoutubeLyrics(t);
+    if (!current.file) applyPlaybackSpeed();
   }
   if (state === 1 || state === 2) hold(state === 1);
   syncNativePlayback(state === 1 ? 'playing' : state === 2 ? 'paused' : 'none');
@@ -2187,6 +2221,7 @@ async function playFile(v) {
   if (current !== v) return;
   if (!x.url) { urls.delete(v.id); return onError('file'); }
   a.src = x.url;
+  a.playbackRate = playbackSpeed;
   ensureEqualizer(a);
   if (v.start) a.currentTime = v.start;
   a.play().catch(() => hold(false));
