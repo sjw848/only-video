@@ -7,7 +7,9 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.ForwardingPlayer;
 import androidx.media3.exoplayer.ExoPlayer;
+import java.util.concurrent.CopyOnWriteArrayList;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 import android.os.Handler;
@@ -22,8 +24,68 @@ public class PlaybackService extends MediaSessionService {
     public static final String ACTION_PLAY = "kr.co.onlyvideo.PLAY";
     public static final String ACTION_SEEK = "kr.co.onlyvideo.SEEK";
     public static final String ACTION_STOP = "kr.co.onlyvideo.STOP";
+    public static final String ACTION_QUEUE_STATE = "kr.co.onlyvideo.QUEUE_STATE";
     private ExoPlayer player;
     private MediaSession session;
+    private QueueRoutingPlayer routingPlayer;
+    private boolean queueHasNext;
+    private boolean queueHasPrevious;
+    private final CopyOnWriteArrayList<Player.Listener> sessionListeners = new CopyOnWriteArrayList<>();
+
+    /**
+     * The ExoPlayer contains only the current local file. Route system/lock-screen
+     * next and previous commands back to the app-owned queue instead of asking
+     * the single-item player to navigate an empty native playlist.
+     */
+    private final class QueueRoutingPlayer extends ForwardingPlayer {
+        QueueRoutingPlayer(Player wrapped) { super(wrapped); }
+
+        @Override public void seekToNext() {
+            if (queueHasNext) BackgroundWebViewHolder.dispatch("next", 0);
+        }
+        @Override public void seekToNextMediaItem() {
+            if (queueHasNext) BackgroundWebViewHolder.dispatch("next", 0);
+        }
+        @Override public void seekToPrevious() {
+            if (queueHasPrevious) BackgroundWebViewHolder.dispatch("previous", 0);
+        }
+        @Override public void seekToPreviousMediaItem() {
+            if (queueHasPrevious) BackgroundWebViewHolder.dispatch("previous", 0);
+        }
+        @Override public Player.Commands getAvailableCommands() {
+            Player.Commands.Builder commands = super.getAvailableCommands().buildUpon();
+            setCommand(commands, Player.COMMAND_SEEK_TO_NEXT, queueHasNext);
+            setCommand(commands, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, queueHasNext);
+            setCommand(commands, Player.COMMAND_SEEK_TO_PREVIOUS, queueHasPrevious);
+            setCommand(commands, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, queueHasPrevious);
+            return commands.build();
+        }
+        @Override public void addListener(Player.Listener listener) {
+            sessionListeners.add(listener);
+            super.addListener(listener);
+        }
+        @Override public void removeListener(Player.Listener listener) {
+            sessionListeners.remove(listener);
+            super.removeListener(listener);
+        }
+        void notifyQueueCommandsChanged() {
+            Player.Commands available = getAvailableCommands();
+            for (Player.Listener listener : sessionListeners) {
+                listener.onAvailableCommandsChanged(available);
+            }
+        }
+    }
+
+    private static void setCommand(Player.Commands.Builder commands, int command, boolean enabled) {
+        if (enabled) commands.add(command); else commands.remove(command);
+    }
+
+    private void updateQueueNavigation(boolean hasNext, boolean hasPrevious) {
+        if (queueHasNext == hasNext && queueHasPrevious == hasPrevious) return;
+        queueHasNext = hasNext;
+        queueHasPrevious = hasPrevious;
+        if (routingPlayer != null) routingPlayer.notifyQueueCommandsChanged();
+    }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable progressTicker = new Runnable() {
         @Override public void run() {
@@ -37,7 +99,8 @@ public class PlaybackService extends MediaSessionService {
     @Override public void onCreate() {
         super.onCreate();
         player = new ExoPlayer.Builder(this).build();
-        session = new MediaSession.Builder(this, player).build();
+        routingPlayer = new QueueRoutingPlayer(player);
+        session = new MediaSession.Builder(this, routingPlayer).build();
         player.addListener(new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean isPlaying) {
                 BackgroundWebViewHolder.dispatch(isPlaying ? "native-playing" : "native-paused", player.getCurrentPosition());
@@ -52,7 +115,11 @@ public class PlaybackService extends MediaSessionService {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_NOT_STICKY;
         String action = intent.getAction();
-        if (ACTION_PLAY_DATA_URL.equals(action)) {
+        if (ACTION_QUEUE_STATE.equals(action)) {
+            updateQueueNavigation(
+                    intent.getBooleanExtra("hasNext", false),
+                    intent.getBooleanExtra("hasPrevious", false));
+        } else if (ACTION_PLAY_DATA_URL.equals(action)) {
             String dataUrl = intent.getStringExtra("dataUrl");
             String title = intent.getStringExtra("title");
             String mime = intent.getStringExtra("mime");
@@ -121,6 +188,8 @@ public class PlaybackService extends MediaSessionService {
     @Override public void onDestroy() {
         handler.removeCallbacks(progressTicker);
         if (session != null) session.release();
+        sessionListeners.clear();
+        routingPlayer = null;
         if (player != null) player.release();
         super.onDestroy();
     }
