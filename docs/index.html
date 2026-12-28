@@ -381,7 +381,8 @@ dialog::backdrop{background:#000b}
   <p class="dim" id="allnone">플레이리스트에 담거나 좋아요를 누른 노래가 여기에 모여요.</p>
   <ol id="all"></ol>
   <div class="row" style="margin-top:28px"><button type="button" class="quiet" id="kopen"></button><button type="button" class="quiet" id="forget">최근 들은 기록 지우기</button></div>
-  <section class="backup-tools" aria-label="보관함 백업"><button type="button" class="quiet" id="backupExport">보관함 전체 백업</button><button type="button" class="quiet" id="backupImport">백업 복원</button><input type="file" id="backupFile" accept=".onlyvideo,.json,application/json" hidden></section>
+  <div class="backup-tools" aria-label="자동 백업"><button type="button" class="quiet" id="autoBackupEnable">자동 백업 폴더 선택</button><button type="button" class="quiet" id="autoBackupDisable">자동 백업 끄기</button></div><p class="backup-note" id="autoBackupStatus" role="status">자동 백업은 폴더를 한 번 지정하면 매일 실행됩니다. 최근 앱 사용 중 저장한 데이터 스냅샷을 백업합니다.</p>
+   <section class="backup-tools" aria-label="보관함 백업"><button type="button" class="quiet" id="backupExport">보관함 전체 백업</button><button type="button" class="quiet" id="backupImport">백업 복원</button><input type="file" id="backupFile" accept=".onlyvideo,.json,application/json" hidden></section>
   <p class="backup-note" id="backupMsg" role="status">내 파일과 앨범 그림, 플레이리스트, 좋아요, 최근 기록을 한 파일로 보관합니다. YouTube 영상 자체와 검색 API 키는 백업에서 제외됩니다.</p>
 </main>
 
@@ -1694,6 +1695,58 @@ async function restoreBackup(file) {
 $('backupExport').addEventListener('click', exportBackup);
 $('backupImport').addEventListener('click', () => $('backupFile').click());
 $('backupFile').addEventListener('change', event => restoreBackup(event.target.files?.[0]));
+
+
+/* ---------- Android WorkManager 자동 백업 ---------- */
+let autoBackupBusy = false;
+async function refreshAutomaticBackupSnapshot() {
+  if (autoBackupBusy || !window.OnlyVideoNative?.beginAutomaticBackupSnapshot) return;
+  autoBackupBusy = true;
+  try {
+    const entries = await readBackupMedia();
+    const total = entries.reduce((sum, x) => sum + (x.value?.blob?.size || 0) + (x.value?.cover?.size || 0), 0);
+    if (total > BACKUP_LIMIT) throw new Error('미디어 합계가 150MB를 넘어 자동 백업 스냅샷을 만들 수 없습니다.');
+    const media = [];
+    for (const {key, value} of entries) {
+      if (!value?.blob) continue;
+      media.push({key:String(key), blob:await blobDataUrl(value.blob), cover:value.cover instanceof Blob ? await blobDataUrl(value.cover) : null, at:Number(value.at)||0});
+    }
+    const backup = {
+      format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt:new Date().toISOString(),
+      localStorage:{lists:localStorage.getItem(KEY),settings:localStorage.getItem(SET),recent:localStorage.getItem(REC),
+        charts:localStorage.getItem('only-video.charts'),search:localStorage.getItem('only-video.search'),
+        sleep:localStorage.getItem('only-video.sleep'),words:localStorage.getItem('only-video.words')},
+      media
+    };
+    if (!window.OnlyVideoNative.beginAutomaticBackupSnapshot()) throw new Error('기기 내부 임시 백업 파일을 만들지 못했습니다.');
+    const bytes = new TextEncoder().encode(JSON.stringify(backup)), chunkSize = 192 * 1024;
+    for (let offset=0; offset<bytes.length; offset+=chunkSize) {
+      let binary=''; const end=Math.min(bytes.length,offset+chunkSize);
+      for(let i=offset;i<end;i++) binary+=String.fromCharCode(bytes[i]);
+      if(!window.OnlyVideoNative.writeAutomaticBackupSnapshotChunk(btoa(binary))) throw new Error('자동 백업 데이터를 저장하지 못했습니다.');
+    }
+    if(!window.OnlyVideoNative.finishAutomaticBackupSnapshot()) throw new Error('자동 백업 스냅샷 저장을 마치지 못했습니다.');
+    $('autoBackupStatus').textContent='자동 백업 데이터가 최신 상태로 준비되었습니다. Android가 매일 지정 폴더에 저장합니다.';
+  } catch(error) { $('autoBackupStatus').textContent='자동 백업 준비 실패: '+(error?.message||'알 수 없는 오류'); }
+  finally { autoBackupBusy=false; }
+}
+window.__onlyVideoAutoBackupFolderResult = success => {
+  $('autoBackupStatus').textContent = success ? '백업 폴더가 지정되었습니다. 최신 데이터를 준비한 뒤 매일 자동 저장합니다.' : '폴더 선택이 취소되었거나 권한을 저장하지 못했습니다.';
+  if(success) refreshAutomaticBackupSnapshot();
+};
+window.__onlyVideoAutoBackupStatus = status => { $('autoBackupStatus').textContent=status; };
+$('autoBackupEnable').addEventListener('click',()=>{
+  if(window.OnlyVideoNative?.selectAutomaticBackupFolder) window.OnlyVideoNative.selectAutomaticBackupFolder();
+  else $('autoBackupStatus').textContent='자동 백업은 Android 앱에서만 사용할 수 있습니다.';
+});
+$('autoBackupDisable').addEventListener('click',()=>{
+  window.OnlyVideoNative?.disableAutomaticBackup?.();
+  $('autoBackupStatus').textContent='자동 백업이 꺼졌습니다.';
+});
+if(window.OnlyVideoNative?.getAutomaticBackupStatus) window.OnlyVideoNative.getAutomaticBackupStatus();
+window.addEventListener('load',()=>setTimeout(refreshAutomaticBackupSnapshot,5000));
+setInterval(refreshAutomaticBackupSnapshot,15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden') refreshAutomaticBackupSnapshot();});
 
 /* ---------- 보관함 ---------- */
 function drawLibrary() {

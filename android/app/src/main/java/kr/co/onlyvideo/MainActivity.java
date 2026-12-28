@@ -3,6 +3,8 @@ package kr.co.onlyvideo;
 import android.app.Activity;
 import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,6 +20,12 @@ import android.util.Base64;
 import android.view.ViewGroup;
 import java.io.OutputStream;
 import java.io.IOException;
+import java.io.File;
+import java.util.concurrent.TimeUnit;
+import androidx.documentfile.provider.DocumentFile;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -25,9 +33,14 @@ public class MainActivity extends Activity {
     private volatile boolean videoPlaying = false;
     private static final int REQUEST_FILE_CHOOSER = 9101;
     private static final int REQUEST_BACKUP_CREATE = 9102;
+    private static final int REQUEST_AUTO_BACKUP_FOLDER = 9103;
+    private static final String AUTO_BACKUP_PREFS = "only_video_auto_backup";
+    private static final String AUTO_BACKUP_WORK = "only-video-auto-backup";
     private ValueCallback<Uri[]> fileChooserCallback;
     private volatile OutputStream backupOutput;
     private volatile String backupWriteError;
+    private volatile OutputStream autoSnapshotOutput;
+    private volatile boolean autoSnapshotError;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -112,6 +125,61 @@ public class MainActivity extends Activity {
             });
         }
 
+
+        @JavascriptInterface public void selectAutomaticBackupFolder() {
+            runOnUiThread(() -> {
+                try {
+                    Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(pick, REQUEST_AUTO_BACKUP_FOLDER);
+                } catch (Exception error) { notifyAutoBackupFolder(false); }
+            });
+        }
+
+        @JavascriptInterface public synchronized boolean beginAutomaticBackupSnapshot() {
+            try {
+                if (autoSnapshotOutput != null) autoSnapshotOutput.close();
+                File dir = new File(getFilesDir(), "automatic-backup");
+                if (!dir.exists() && !dir.mkdirs()) return false;
+                File temp = new File(dir, "snapshot.tmp");
+                autoSnapshotOutput = new java.io.FileOutputStream(temp, false);
+                autoSnapshotError = false;
+                return true;
+            } catch (Exception error) { autoSnapshotOutput = null; autoSnapshotError = true; return false; }
+        }
+
+        @JavascriptInterface public synchronized boolean writeAutomaticBackupSnapshotChunk(String encoded) {
+            if (autoSnapshotOutput == null || autoSnapshotError) return false;
+            try { autoSnapshotOutput.write(Base64.decode(encoded, Base64.DEFAULT)); return true; }
+            catch (Exception error) { autoSnapshotError = true; try { autoSnapshotOutput.close(); } catch (Exception ignored) {} autoSnapshotOutput = null; return false; }
+        }
+
+        @JavascriptInterface public synchronized boolean finishAutomaticBackupSnapshot() {
+            if (autoSnapshotOutput == null || autoSnapshotError) return false;
+            try {
+                autoSnapshotOutput.flush(); autoSnapshotOutput.getFD().sync(); autoSnapshotOutput.close(); autoSnapshotOutput = null;
+                File dir = new File(getFilesDir(), "automatic-backup");
+                File temp = new File(dir, "snapshot.tmp"), ready = new File(dir, "snapshot.json");
+                if (ready.exists() && !ready.delete()) return false;
+                return temp.renameTo(ready);
+            } catch (Exception error) { try { if (autoSnapshotOutput != null) autoSnapshotOutput.close(); } catch (Exception ignored) {} autoSnapshotOutput = null; return false; }
+        }
+
+        @JavascriptInterface public void disableAutomaticBackup() {
+            WorkManager.getInstance(MainActivity.this).cancelUniqueWork(AUTO_BACKUP_WORK);
+            getSharedPreferences(AUTO_BACKUP_PREFS, MODE_PRIVATE).edit().remove("tree_uri").apply();
+            runOnUiThread(() -> notifyAutoBackupStatus("자동 백업이 꺼졌습니다."));
+        }
+
+        @JavascriptInterface public void getAutomaticBackupStatus() {
+            SharedPreferences prefs = getSharedPreferences(AUTO_BACKUP_PREFS, MODE_PRIVATE);
+            String uri = prefs.getString("tree_uri", null);
+            String status = uri == null ? "자동 백업 폴더가 설정되지 않았습니다." :
+                    "자동 백업 사용 중 · 매일 1회 실행 (최근 백업: " + prefs.getString("last_backup", "아직 없음") + ")";
+            runOnUiThread(() -> notifyAutoBackupStatus(status));
+        }
+
         @JavascriptInterface public void updatePlayback(boolean active, boolean playing,
                 String title, String artist, String artwork, long duration, long position) {
             videoPlaying = active && playing && videoMode;
@@ -159,6 +227,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void notifyAutoBackupFolder(boolean success) {
+        if (webView != null) webView.evaluateJavascript("window.__onlyVideoAutoBackupFolderResult && window.__onlyVideoAutoBackupFolderResult(" + success + ")", null);
+    }
+
+    private void notifyAutoBackupStatus(String status) {
+        String encoded = org.json.JSONObject.quote(status);
+        if (webView != null) webView.evaluateJavascript("window.__onlyVideoAutoBackupStatus && window.__onlyVideoAutoBackupStatus(" + encoded + ")", null);
+    }
+
     private void notifyBackupPicker(boolean success) {
         if (webView != null) webView.evaluateJavascript(
                 "window.__onlyVideoBackupPickerResult && window.__onlyVideoBackupPickerResult(" + success + ")", null);
@@ -173,6 +250,20 @@ public class MainActivity extends Activity {
                 fileChooserCallback.onReceiveValue(result);
                 fileChooserCallback = null;
             }
+            return;
+        }
+        if (requestCode == REQUEST_AUTO_BACKUP_FOLDER) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri tree = data.getData();
+                try {
+                    int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    getContentResolver().takePersistableUriPermission(tree, flags);
+                    getSharedPreferences(AUTO_BACKUP_PREFS, MODE_PRIVATE).edit().putString("tree_uri", tree.toString()).apply();
+                    PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(AutomaticBackupWorker.class, 24, TimeUnit.HOURS).build();
+                    WorkManager.getInstance(this).enqueueUniquePeriodicWork(AUTO_BACKUP_WORK, ExistingPeriodicWorkPolicy.UPDATE, request);
+                    notifyAutoBackupFolder(true);
+                } catch (Exception error) { notifyAutoBackupFolder(false); }
+            } else notifyAutoBackupFolder(false);
             return;
         }
         if (requestCode == REQUEST_BACKUP_CREATE) {
