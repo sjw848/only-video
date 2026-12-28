@@ -5,7 +5,6 @@ import android.net.Uri;
 import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
@@ -65,7 +64,7 @@ public class PlaybackService extends MediaSessionService {
                         .build();
                 MediaItem item = new MediaItem.Builder()
                         .setUri(Uri.fromFile(file))
-                        .setMimeType(mime == null || mime.isEmpty() ? MimeTypes.AUDIO_UNKNOWN : mime)
+                        .setMimeType(mime == null || mime.isEmpty() ? "audio/mpeg" : mime)
                         .setMediaMetadata(metadata)
                         .build();
                 player.setMediaItem(item, startMs);
