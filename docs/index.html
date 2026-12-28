@@ -225,6 +225,7 @@ body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 #wtext button{display:block;width:100%;min-height:44px;padding:7px 0;background:none;color:var(--dim);font-size:19px;font-weight:400;line-height:1.45;text-align:start;white-space:normal}
 #wtext button:hover{color:#ffd3dc}
 #wtext button[aria-current]{color:var(--ink);font-weight:700}
+#wtext .word[aria-current]{color:var(--red);font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 
 
 /* 재생 막대 */
@@ -1968,7 +1969,7 @@ setInterval(() => {
 /* ---------- 가사 ---------- */
 // 가사가 있는 노래(mp3 파일 안에 든 것, 전에 저장해 둔 것)에서만 가사 버튼이 나온다
 const WKEY = 'only-video.words';
-let words = read(WKEY, {}), wkey = '', wtimes = [], wnow = -1, wfree = 0;
+let words = read(WKEY, {}), wkey = '', wtimes = [], wnow = -1, wword = -1, wfree = 0;
 const inside = new Map();                                  // 파일 안에 들어 있던 가사
 const remoteWords = new Map(), lyricRequests = new Set(), lyricStatus = new Map();
 const wordsOf = v => Object.hasOwn(words, v) ? words[v] : inside.get(v) || remoteWords.get(v) || '';
@@ -2023,9 +2024,25 @@ if (Array.isArray(read(KEY, null))) {                      // 지운 파일의 �
 // [01:23.45] 같은 시간이 붙은 가사(LRC)는 노래에 맞춰 움직인다
 function timed(text) {
   const off = +(text.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im)?.[1] || 0) / 1000, out = [];
+  const stamp = m => Math.max(0, Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number('0.' + m[3]) : 0) - off);
   for (const line of text.split('\n')) {
-    const at = [...line.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)], body = line.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g, '').replace(/<\d+:\d+(?:\.\d+)?>/g, '').trim();
-    for (const m of at) out.push({ at: Math.max(0, m[1] * 60 + +m[2] + (m[3] ? +('0.' + m[3]) : 0) - off), body });
+    const tags = [...line.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+    if (!tags.length) continue;
+    const raw = line.replace(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g, '').trim();
+    const wordTags = [...raw.matchAll(/<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g)];
+    const words = [];
+    if (wordTags.length) {
+      const leading = raw.slice(0, wordTags[0].index);
+      if (leading) words.push({ at: stamp(tags[0]), text: leading });
+      wordTags.forEach((m, i) => {
+        const start = m.index + m[0].length;
+        const end = i + 1 < wordTags.length ? wordTags[i + 1].index : raw.length;
+        const value = raw.slice(start, end);
+        if (value) words.push({ at: Math.max(0, Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number('0.' + m[3]) : 0) - off), text: value });
+      });
+    }
+    const body = raw.replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, '').trim();
+    for (const m of tags) out.push({ at: stamp(m), body, words: words.map(w => ({...w})) });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -2043,10 +2060,24 @@ function drawWords(t) {
   const lines = timed(text);
   wtimes = lines.map(l => l.at);
   wnow = -1;
+  wword = -1;
   wfree = 0;
   $('wname').textContent = label(t);
   $('wtext').className = lines.length ? 'timed' : '';
-  if (lines.length) $('wtext').replaceChildren(...lines.map(l => btn('', l.body || '♪', () => { wfree = 0; seekTo(l.at); paintWords(l.at); })));
+  if (lines.length) $('wtext').replaceChildren(...lines.map(l => {
+    const row = btn('', '', () => { wfree = 0; seekTo(l.at); paintWords(l.at); });
+    if (l.words?.length) {
+      l.words.forEach((word, i) => {
+        const span = document.createElement('span');
+        span.className = 'word';
+        span.dataset.wordIndex = String(i);
+        span.dataset.at = String(word.at);
+        span.textContent = word.text;
+        row.append(span);
+      });
+    } else row.textContent = l.body || '♪';
+    return row;
+  }));
   else $('wtext').textContent = text || lyricStatus.get(t.v) || (t.file ? '이 파일에는 저장된 가사가 없어요.' : '곡 정보를 확인한 뒤 가사를 불러옵니다.');
   $('lyric').scrollTop = 0;
   paintWords();
@@ -2055,15 +2086,34 @@ function paintWords(at = pos()) {
   if ($('lyric').hidden || !wtimes.length) return;
   let i = -1;
   while (i + 1 < wtimes.length && wtimes[i + 1] <= at + .15) i++;
-  if (i === wnow) return;
   const rows = $('wtext').children, box = $('lyric');
-  rows[wnow]?.removeAttribute('aria-current');
-  wnow = i;
-  const row = rows[i];
-  if (!row) return;
-  row.setAttribute('aria-current', 'true');
-  if (Date.now() < wfree) return;                          // 직접 넘겨 보는 동안에는 따라가지 않는다
-  box.scrollTo({ top: row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight * .4, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  if (i !== wnow) {
+    rows[wnow]?.removeAttribute('aria-current');
+    wnow = i;
+    wword = -1;
+    const row = rows[i];
+    if (row) {
+      row.setAttribute('aria-current', 'true');
+      if (Date.now() >= wfree) box.scrollTo({
+        top: row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight * .4,
+        behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'
+      });
+    }
+  }
+  const active = rows[i];
+  if (!active) return;
+  const wordNodes = [...active.querySelectorAll('.word')];
+  if (!wordNodes.length) return;
+  let wi = -1;
+  for (let n = 0; n < wordNodes.length; n++) {
+    if (Number(wordNodes[n].dataset.at) <= at + .08) wi = n;
+    else break;
+  }
+  if (wi !== wword) {
+    wordNodes[wword]?.removeAttribute('aria-current');
+    wword = wi;
+    if (wi >= 0) wordNodes[wi].setAttribute('aria-current', 'true');
+  }
 }
 setInterval(() => { if (running) paintWords(); }, 200);
 for (const k of ['wheel', 'touchmove']) $('lyric').addEventListener(k, () => { wfree = Date.now() + 4000; }, { passive: true });
