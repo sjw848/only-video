@@ -2023,7 +2023,38 @@ if (Array.isArray(read(KEY, null))) {                      // 지운 파일의 �
 }
 // [01:23.45] 같은 시간이 붙은 가사(LRC)는 노래에 맞춰 움직인다
 function timed(text) {
-  const off = +(text.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im)?.[1] || 0) / 1000, out = [];
+  const out = [];
+  // TTML/QRC 스타일의 begin 타임스탬프가 있는 가사도 처리한다.
+  if (/^\s*</.test(text)) {
+    try {
+      const xml = new DOMParser().parseFromString(text, 'application/xml');
+      if (!xml.querySelector('parsererror')) {
+        const clock = value => {
+          const v = String(value || '').trim().replace(',', '.');
+          if (/ms$/i.test(v)) return Number.parseFloat(v) / 1000;
+          if (/s$/i.test(v)) return Number.parseFloat(v);
+          const parts = v.split(':').map(Number);
+          if (parts.some(n => !Number.isFinite(n))) return NaN;
+          return parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2]
+            : parts.length === 2 ? parts[0] * 60 + parts[1] : parts[0];
+        };
+        for (const p of [...xml.getElementsByTagName('p')]) {
+          const at = clock(p.getAttribute('begin'));
+          if (!Number.isFinite(at)) continue;
+          const timedSpans = [...p.querySelectorAll('span[begin]')]
+            .filter(span => !span.querySelector('span[begin]'));
+          const words = timedSpans.map(span => ({
+            at: clock(span.getAttribute('begin')),
+            text: span.textContent || ''
+          })).filter(word => Number.isFinite(word.at) && word.text);
+          const body = p.textContent?.trim() || '';
+          out.push({ at, body, words });
+        }
+        if (out.length) return out.sort((a, b) => a.at - b.at);
+      }
+    } catch (error) { console.warn('TTML lyrics parse failed:', error); }
+  }
+  const off = +(text.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im)?.[1] || 0) / 1000;
   const stamp = m => Math.max(0, Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number('0.' + m[3]) : 0) - off);
   for (const line of text.split('\n')) {
     const tags = [...line.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
