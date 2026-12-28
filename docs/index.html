@@ -232,6 +232,7 @@ body.small :is(#queue,#lyric),body.small.sound #watch{display:none}
 #eqpanel header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
 #eqpanel header strong{font-size:18px;margin-right:auto}
 #eqpanel header button{min-height:36px;padding:0 12px}
+.eqpresets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.eqpresets button{min-height:34px;padding:0 11px;font-size:13px}
 .eqbands{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .eqbands label{display:grid;gap:8px;text-align:center;font-size:13px;color:var(--dim)}
 .eqbands input{width:100%;accent-color:var(--red);padding:0;border:0;background:none;touch-action:pan-y}
@@ -496,6 +497,13 @@ dialog::backdrop{background:#000b}
 
 <section id="eqpanel" aria-label="이퀄라이저 설정" hidden>
   <header><strong>이퀄라이저</strong><span class="dim" id="eqhint">내 파일 재생에 적용</span><button type="button" class="quiet" id="eqreset">초기화</button><button type="button" class="quiet" id="eqclose">닫기</button></header>
+  <div class="eqpresets" aria-label="이퀄라이저 프리셋">
+    <button type="button" class="quiet" data-eq-preset="flat">기본</button>
+    <button type="button" class="quiet" data-eq-preset="bass">저음 강화</button>
+    <button type="button" class="quiet" data-eq-preset="vocal">보컬</button>
+    <button type="button" class="quiet" data-eq-preset="treble">고음 강화</button>
+    <button type="button" class="quiet" data-eq-preset="pop">팝</button>
+  </div>
   <div class="eqbands">
     <label>저음 60Hz<input type="range" min="-12" max="12" step="1" value="0" data-eq="0"><output>0 dB</output></label>
     <label>중저음 250Hz<input type="range" min="-12" max="12" step="1" value="0" data-eq="1"><output>0 dB</output></label>
@@ -1809,6 +1817,13 @@ const media = () => $(current?.video ? 'film' : 'audio');
 // 로컬 파일 전용 5밴드 EQ. 유튜브 iframe 오디오는 브라우저 보안 경계 밖이라 처리하지 않는다.
 const EQ_KEY = 'only-video.eq.v1';
 const EQ_DEFAULT = [0, 0, 0, 0, 0];
+const EQ_PRESETS = {
+  flat: [0, 0, 0, 0, 0],
+  bass: [6, 4, 0, -1, 1],
+  vocal: [-2, 1, 4, 2, -1],
+  treble: [-2, -1, 0, 4, 6],
+  pop: [3, 2, 0, 2, 3]
+};
 let eqValues = read(EQ_KEY, EQ_DEFAULT);
 if (!Array.isArray(eqValues) || eqValues.length !== 5) eqValues = [...EQ_DEFAULT];
 eqValues = eqValues.map(v => Math.max(-12, Math.min(12, Number(v) || 0)));
@@ -1865,6 +1880,16 @@ $('eqbtn').addEventListener('click', () => {
   $('eqhint').textContent = ensureEqualizer(media()) ? '내 파일 재생에 적용 중' : '이 브라우저에서 오디오 효과를 사용할 수 없음';
   $('eqpanel').hidden = !$('eqpanel').hidden;
 });
+document.querySelectorAll('[data-eq-preset]').forEach(button => button.addEventListener('click', () => {
+  const preset = EQ_PRESETS[button.dataset.eqPreset];
+  if (!preset) return;
+  eqValues = [...preset];
+  write(EQ_KEY, eqValues);
+  paintEqualizer();
+  const graph = current?.file ? eqGraphs.get(media()) : null;
+  if (graph && eqContext) graph.filters.forEach((filter, i) => filter.gain.setTargetAtTime(eqValues[i], eqContext.currentTime, 0.015));
+  $('eqhint').textContent = '프리셋 적용: ' + button.textContent;
+}));
 $('eqclose').addEventListener('click', () => { $('eqpanel').hidden = true; });
 $('eqreset').addEventListener('click', () => {
   eqValues = [...EQ_DEFAULT];
