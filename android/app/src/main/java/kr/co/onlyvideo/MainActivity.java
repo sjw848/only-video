@@ -294,6 +294,14 @@ public class MainActivity extends Activity {
             BackgroundWebViewHolder.setActivePlayback(active);
         }
 
+        @JavascriptInterface public void updateLocalQueueNavigation(boolean hasNext, boolean hasPrevious) {
+            Intent intent = new Intent(MainActivity.this, PlaybackService.class);
+            intent.setAction(PlaybackService.ACTION_QUEUE_STATE);
+            intent.putExtra("hasNext", hasNext);
+            intent.putExtra("hasPrevious", hasPrevious);
+            startService(intent);
+        }
+
         @JavascriptInterface public void playLocalAudio(String dataUrl, String title, String mime) {
             Intent i = new Intent(MainActivity.this, PlaybackService.class);
             i.setAction(PlaybackService.ACTION_PLAY_DATA_URL);
