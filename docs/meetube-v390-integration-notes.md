@@ -37,3 +37,13 @@ The Android APK workflow is configured to build the native wrapper. A successful
 - The existing browser download fallback remains available when the native bridge is not present.
 - The export path does not add support for bypassing DRM, platform restrictions, or access controls.
 - Validation still requires testing cancellation, successful export, large files, and write failures on a physical Android device.
+
+
+## Android playback fixes under validation
+
+- Local audio files imported into the app are now streamed in bounded chunks from IndexedDB to the existing Android Media3 playback service. This avoids relying on the WebView audio element for background audio playback.
+- Native Media3 play/pause/progress/end/error events are routed back to the app UI. Track changes stop the previous native item before starting the next one.
+- The app requests Android 13+ notification permission so media controls can be shown where permitted.
+- Active YouTube playback enables Android Picture-in-Picture when the device supports it. This is a floating video mode, not a guarantee of YouTube audio-only background playback.
+- YouTube playback remains subject to YouTube's embedded-player and Android WebView policies. No stream extraction, DRM bypass, or platform access-control circumvention is implemented.
+- APK build and physical-device tests are still required; local video playback continues to use the WebView media element.
