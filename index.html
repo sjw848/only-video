@@ -1387,7 +1387,7 @@ function addJob(j) {
   runJobs();
 }
 function runJobs() {
-  for (const [kind, max] of [['get', 2], ['mp3', 1]]) {
+  for (const [kind, max] of [['get', 1], ['mp3', 1]]) {
     while (jobs.filter(j => j.kind === kind && j.state === 'run').length < max) {
       const j = jobs.find(j => j.kind === kind && j.state === 'wait');
       if (!j) break;
