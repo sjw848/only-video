@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
-        webView.setSupportMultipleWindows(false);
+        settings.setSupportMultipleWindows(false);
         webView.setWebViewClient(new WebViewClient() {
             private boolean isAppPage(Uri uri) {
                 return uri != null && "sjw848.github.io".equalsIgnoreCase(uri.getHost())
