@@ -2165,7 +2165,9 @@ const pos = () => { try { return (current?.file ? media().currentTime : pl()?.ge
 const len = () => { try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
 function seekTo(s) {
   s = Math.max(0, Math.min(s, len() || s));
-  if (current?.file) media().currentTime = s; else pl()?.seekTo(s, true);
+  if (current?.file && nativeLocalActive) window.OnlyVideoNative?.seekLocalMedia?.(Math.round(s * 1000));
+  else if (current?.file) media().currentTime = s;
+  else pl()?.seekTo(s, true);
   paintTime(s);
 }
 let holding = false;
@@ -2181,11 +2183,17 @@ function paintTime(at = pos()) {
 $('seek').addEventListener('input', () => { holding = true; $('tnow').textContent = clock($('seek').value / 1000 * len()); });
 $('seek').addEventListener('change', () => { holding = false; seekTo($('seek').value / 1000 * len()); });
 const hold = on => { running = on; paintBar(); };
-function pause() { if (current?.file) media().pause(); else pl()?.pauseVideo?.(); }
+function pause() {
+  if (current?.file && nativeLocalActive) window.OnlyVideoNative?.controlLocalMedia?.('pause');
+  else if (current?.file) media().pause();
+  else pl()?.pauseVideo?.();
+}
 function toggle() {
   if (!$('panel').hidden) return $('again').click();
   if (running) return pause();
-  if (current?.file) media().play().catch(() => {}); else pl()?.playVideo?.();
+  if (current?.file && nativeLocalActive) window.OnlyVideoNative?.controlLocalMedia?.('play');
+  else if (current?.file) media().play().catch(() => {});
+  else pl()?.playVideo?.();
 }
 let beat = 0;
 setInterval(() => {
@@ -2371,6 +2379,10 @@ function clear() {
 }
 function stop() {
   if (playing && $('panel').hidden) mark();
+  if (nativeLocalActive) {
+    try { window.OnlyVideoNative?.controlLocalMedia?.('stop'); window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {}
+    nativeLocalActive = false;
+  }
   clear();
   playing = current = null;
   syncMediaSession('none');
@@ -2524,7 +2536,31 @@ async function play(v) {
   const first = v.id;
   build({ videoId: first, start: v.start || 0 }, me => { if (current.file) me.player.stopVideo(); else if (current.id !== first) play(current); });
 }
-// 내 파일은 유튜브 플레이어 대신 브라우저의 재생기로 튼다
+// Android에서는 로컬 오디오를 Media3 서비스로 넘겨 화면이 꺼져도 재생한다.
+let nativeLocalActive = false;
+async function startNativeLocalAudio(v, blob) {
+  const native = window.OnlyVideoNative;
+  if (!native?.beginLocalMedia || !native?.writeLocalMediaChunk || !native?.finishLocalMedia) return false;
+  if (!native.beginLocalMedia(track()?.title || '영상만', track()?.by || '', blob.type || 'audio/mpeg', Math.round((v.start || 0) * 1000))) return false;
+  try {
+    const chunkSize = 48 * 1024;
+    for (let offset = 0; offset < blob.size; offset += chunkSize) {
+      if (current !== v) { native.finishLocalMedia(false); return false; }
+      const bytes = new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      if (!native.writeLocalMediaChunk(btoa(binary))) throw new Error('write failed');
+    }
+    if (current !== v || !native.finishLocalMedia()) throw new Error('start failed');
+    nativeLocalActive = true;
+    native.setBackgroundPlaybackActive?.(true);
+    return true;
+  } catch {
+    try { native.finishLocalMedia(false); } catch {}
+    nativeLocalActive = false;
+    return false;
+  }
+}
 async function playFile(v) {
   if (holder?.ready) holder.player.stopVideo();
   const a = media(), t = track(), x = songUrl(v.id);
@@ -2534,6 +2570,21 @@ async function playFile(v) {
   if (!x.url) await x.ready;
   if (current !== v) return;
   if (!x.url) { urls.delete(v.id); return onError('file'); }
+  if (!v.video) {
+    const saved = await songs('readonly', store => store.get(v.id)).catch(() => null);
+    if (current !== v) return;
+    if (!saved?.blob) return onError('file');
+    if (await startNativeLocalAudio(v, saved.blob)) {
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
+      const next = upNext[0] || playing.tracks.find(t => t.v === (q => q[(q.indexOf(anchor) + 1) % q.length])(order()));
+      if (next?.file) songUrl(next.v);
+      keepUrls([v.id, next?.v]);
+      return;
+    }
+  }
+  nativeLocalActive = false;
   a.src = x.url;
   if (v.start) a.currentTime = v.start;
   a.play().catch(() => hold(false));
@@ -3199,6 +3250,11 @@ window.__onlyVideoNativeAction = (action, positionMs = 0) => {
   else if (action === 'next') step(1);
   else if (action === 'previous') step(-1);
   else if (action === 'seek') seekTo(Math.max(0, Number(positionMs) || 0) / 1000);
+  else if (action === 'native-playing') { nativeLocalActive = !!current?.file; onState(1); }
+  else if (action === 'native-paused') { nativeLocalActive = !!current?.file; onState(2); }
+  else if (action === 'native-progress' && current?.file) paintTime(Math.max(0, Number(positionMs) || 0) / 1000);
+  else if (action === 'native-ended') { nativeLocalActive = false; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onState(0); }
+  else if (action === 'native-error') { nativeLocalActive = false; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onError('file'); }
 };
 
 route();
