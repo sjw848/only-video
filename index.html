@@ -2552,7 +2552,7 @@ async function startNativeLocalAudio(v, blob) {
   try {
     const chunkSize = 48 * 1024;
     for (let offset = 0; offset < blob.size; offset += chunkSize) {
-      if (current !== v) { native.finishLocalMedia(false); return false; }
+      if (current !== v) { native.cancelLocalMedia?.(); return false; }
       const bytes = new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer());
       let binary = '';
       for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
@@ -2565,7 +2565,7 @@ async function startNativeLocalAudio(v, blob) {
     native.setBackgroundPlaybackActive?.(true);
     return true;
   } catch {
-    try { native.finishLocalMedia(false); } catch {}
+    try { native.cancelLocalMedia?.(); } catch {}
     nativeLocalActive = false;
     return false;
   }
