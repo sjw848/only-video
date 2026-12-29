@@ -1614,7 +1614,7 @@ async function exportSong(t) {
       const finished = new Promise(resolve => { exportFinishResolve = resolve; });
       native.finishExportSave(true);
       if (!await finished) throw new Error('finish');
-      toast('선택한 위치에 파일을 저장했어요.');
+      toast('기기에 파일을 저장했어요.');
     } catch {
       native.finishExportSave(false);
       toast('파일 저장에 실패했어요. 다시 시도해 주세요.');
