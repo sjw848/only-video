@@ -2161,8 +2161,8 @@ $('volume').addEventListener('input',()=>{
   applyVolume();
 });
 applyVolume();
-const pos = () => { try { return (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
-const len = () => { try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
+const pos = () => { if (current?.file && nativeLocalActive) return nativePosition; try { return (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
+const len = () => { if (current?.file && nativeLocalActive) return nativeDuration; try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
 function seekTo(s) {
   s = Math.max(0, Math.min(s, len() || s));
   if (current?.file && nativeLocalActive) window.OnlyVideoNative?.seekLocalMedia?.(Math.round(s * 1000));
@@ -2525,9 +2525,9 @@ function onError(code) {
   step(1, true);
 }
 async function play(v) {
-  if (nativeLocalActive && (!v.file || v.video)) {
+  if (nativeLocalActive) {
     try { window.OnlyVideoNative?.controlLocalMedia?.('stop'); window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {}
-    nativeLocalActive = false;
+    nativeLocalActive = false; nativeDuration = 0; nativePosition = 0;
   }
   current = v;
   if (v.file) return playFile(v);
@@ -2544,7 +2544,7 @@ async function play(v) {
   build({ videoId: first, start: v.start || 0 }, me => { if (current.file) me.player.stopVideo(); else if (current.id !== first) play(current); });
 }
 // Android에서는 로컬 오디오를 Media3 서비스로 넘겨 화면이 꺼져도 재생한다.
-let nativeLocalActive = false;
+let nativeLocalActive = false, nativeDuration = 0, nativePosition = 0;
 async function startNativeLocalAudio(v, blob) {
   const native = window.OnlyVideoNative;
   if (!native?.beginLocalMedia || !native?.writeLocalMediaChunk || !native?.finishLocalMedia) return false;
@@ -2560,6 +2560,8 @@ async function startNativeLocalAudio(v, blob) {
     }
     if (current !== v || !native.finishLocalMedia()) throw new Error('start failed');
     nativeLocalActive = true;
+    nativeDuration = Math.max(0, Number(v.len) || 0);
+    nativePosition = Math.max(0, Number(v.start) || 0);
     native.setBackgroundPlaybackActive?.(true);
     return true;
   } catch {
@@ -2592,6 +2594,7 @@ async function playFile(v) {
     }
   }
   nativeLocalActive = false;
+  nativeDuration = 0; nativePosition = 0;
   a.src = x.url;
   if (v.start) a.currentTime = v.start;
   a.play().catch(() => hold(false));
@@ -3257,11 +3260,11 @@ window.__onlyVideoNativeAction = (action, positionMs = 0) => {
   else if (action === 'next') step(1);
   else if (action === 'previous') step(-1);
   else if (action === 'seek') seekTo(Math.max(0, Number(positionMs) || 0) / 1000);
-  else if (action === 'native-playing') { nativeLocalActive = !!current?.file; onState(1); }
-  else if (action === 'native-paused') { nativeLocalActive = !!current?.file; onState(2); }
-  else if (action === 'native-progress' && current?.file) paintTime(Math.max(0, Number(positionMs) || 0) / 1000);
-  else if (action === 'native-ended') { nativeLocalActive = false; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onState(0); }
-  else if (action === 'native-error') { nativeLocalActive = false; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onError('file'); }
+  else if (action === 'native-playing') { nativeLocalActive = !!current?.file; nativePosition = Math.max(0, Number(positionMs) || 0) / 1000; onState(1); }
+  else if (action === 'native-paused') { nativeLocalActive = !!current?.file; nativePosition = Math.max(0, Number(positionMs) || 0) / 1000; onState(2); }
+  else if (action === 'native-progress' && current?.file) { nativePosition = Math.max(0, Number(positionMs) || 0) / 1000; paintTime(nativePosition); }
+  else if (action === 'native-ended') { nativeLocalActive = false; nativeDuration = 0; nativePosition = 0; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onState(0); }
+  else if (action === 'native-error') { nativeLocalActive = false; nativeDuration = 0; nativePosition = 0; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onError('file'); }
 };
 
 route();
