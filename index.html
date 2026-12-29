@@ -2432,6 +2432,8 @@ const errors = {
 errors[150] = errors[101];
 
 function syncNativePlayback(state = running ? 'playing' : 'paused') {
+  // Local audio owns a separate Media3 session; do not publish a duplicate WebView session.
+  if (nativeLocalActive) return;
   const native = window.OnlyVideoNative;
   if (!native?.updatePlayback) return;
   const active = !!current && state !== 'none';
@@ -2522,6 +2524,10 @@ function onError(code) {
   step(1, true);
 }
 async function play(v) {
+  if (nativeLocalActive && (!v.file || v.video)) {
+    try { window.OnlyVideoNative?.controlLocalMedia?.('stop'); window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {}
+    nativeLocalActive = false;
+  }
   current = v;
   if (v.file) return playFile(v);
   if (offline()) return panel(...errors.offline, { again: '다시 시도' });
