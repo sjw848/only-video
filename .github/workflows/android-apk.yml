@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'index.html'
       - 'docs/**'
       - '.github/workflows/android-apk.yml'
 permissions:
