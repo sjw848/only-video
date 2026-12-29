@@ -2548,7 +2548,8 @@ let nativeLocalActive = false, nativeDuration = 0, nativePosition = 0;
 async function startNativeLocalAudio(v, blob) {
   const native = window.OnlyVideoNative;
   if (!native?.beginLocalMedia || !native?.writeLocalMediaChunk || !native?.finishLocalMedia) return false;
-  if (!native.beginLocalMedia(track()?.title || '영상만', track()?.by || '', blob.type || 'audio/mpeg', Math.round((v.start || 0) * 1000))) return false;
+  const mime = blob.type || (v.video ? 'video/mp4' : 'audio/mpeg');
+  if (!native.beginLocalMedia(track()?.title || '영상만', track()?.by || '', mime, Math.round((v.start || 0) * 1000))) return false;
   try {
     const chunkSize = 48 * 1024;
     for (let offset = 0; offset < blob.size; offset += chunkSize) {
@@ -2579,7 +2580,7 @@ async function playFile(v) {
   if (!x.url) await x.ready;
   if (current !== v) return;
   if (!x.url) { urls.delete(v.id); return onError('file'); }
-  if (!v.video) {
+  {
     const saved = await songs('readonly', store => store.get(v.id)).catch(() => null);
     if (current !== v) return;
     if (!saved?.blob) return onError('file');
