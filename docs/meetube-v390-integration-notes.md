@@ -27,3 +27,13 @@ MeeTube v3.9.0 is being used as a feature and architecture reference. Only Video
 ## Validation
 
 The Android APK workflow is configured to build the native wrapper. A successful CI build is necessary but does not replace device testing.
+
+
+## Android file export follow-up
+
+- Added a native Storage Access Framework document picker for exporting media already stored in the app's IndexedDB.
+- The user chooses the destination and filename through Android's system document picker.
+- Media data is transferred from the WebView to the native output stream in bounded chunks to avoid constructing one large Base64 payload.
+- The existing browser download fallback remains available when the native bridge is not present.
+- The export path does not add support for bypassing DRM, platform restrictions, or access controls.
+- Validation still requires testing cancellation, successful export, large files, and write failures on a physical Android device.
