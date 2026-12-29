@@ -312,6 +312,16 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface public synchronized void cancelLocalMedia() {
+            try {
+                if (localMediaOutput != null) localMediaOutput.close();
+            } catch (Exception ignored) {}
+            localMediaOutput = null;
+            if (localMediaFile != null && localMediaFile.exists()) localMediaFile.delete();
+            localMediaFile = null;
+            localMediaError = false;
+        }
+
         @JavascriptInterface public void controlLocalMedia(String action) {
             Intent intent = new Intent(MainActivity.this, PlaybackService.class);
             if ("pause".equals(action)) intent.setAction(PlaybackService.ACTION_PAUSE);
