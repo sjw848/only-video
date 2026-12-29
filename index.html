@@ -1796,6 +1796,7 @@ function toast(text, undo) {
   $('toast').hidden = false;
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 7000 : 4000);
 }
+window.__onlyVideoExternalBlocked = () => toast('이 링크는 앱 외부로 이동하지 않도록 차단했어요.');
 $('undo').addEventListener('click', () => { $('toast').hidden = true; undoFn?.(); });
 // items: [그림, 글자, 할 일 또는 주소, 오른쪽 작은 글자]
 function openMenu(title, items) {
