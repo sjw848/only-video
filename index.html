@@ -2437,6 +2437,7 @@ function syncNativePlayback(state = running ? 'playing' : 'paused') {
   const native = window.OnlyVideoNative;
   if (!native?.updatePlayback) return;
   const active = !!current && state !== 'none';
+  try { native.setVideoMode?.(active && !current.file); } catch {}
   const t = track();
   const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
   try {
