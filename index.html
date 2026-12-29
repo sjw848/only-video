@@ -1265,8 +1265,8 @@ async function aboutFile(u) {
     if (window.OnlyVideoNative?.startDirectDownload && MEDIA.test(name)) {
       const ext = name.split('.').pop().toLowerCase();
       const type = Object.keys(EXT).find(k => EXT[k] === ext) || 'application/octet-stream';
-      const isVideo = !/^audio\\//.test(type) && !/^(mp3|m4a|aac|wav|flac|ogg)$/i.test(ext);
-      return { kind: 'file', open: false, title: name.replace(/\\.[^.]+$/, '').replace(/_/g, ' ').normalize('NFC'),
+      const isVideo = !/^audio\//.test(type) && !/^(mp3|m4a|aac|wav|flac|ogg)$/i.test(ext);
+      return { kind: 'file', open: false, title: name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').normalize('NFC'),
         name, url: u.href, type, size: 0, len: 0, pic: null, src: u.href, video: isVideo };
     }
     const e = new Say('이 서버는 웹앱의 파일 접근을 허용하지 않습니다. Android 앱에서는 네이티브 다운로드를 시도할 수 있고, 일반 브라우저에서는 서버가 CORS를 허용해야 앱 보관함에 저장할 수 있습니다.');
@@ -1384,7 +1384,7 @@ function addJob(j) {
   runJobs();
 }
 function runJobs() {
-  for (const [kind, max] of [['get', 2], ['mp3', 1]]) {
+  for (const [kind, max] of [['get', 1], ['mp3', 1]]) {
     while (jobs.filter(j => j.kind === kind && j.state === 'run').length < max) {
       const j = jobs.find(j => j.kind === kind && j.state === 'wait');
       if (!j) break;
@@ -1832,6 +1832,17 @@ function toast(text, undo) {
   $('toast').hidden = false;
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 7000 : 4000);
 }
+window.__onlyVideoExternalBlocked = () => toast('이 링크는 앱 외부로 이동하지 않도록 차단했어요.');
+document.addEventListener('click', event => {
+  const anchor = event.target.closest?.('a[href]');
+  if (!anchor || anchor.target !== '_blank') return;
+  const target = new URL(anchor.href, location.href);
+  if (target.origin !== location.origin) {
+    event.preventDefault();
+    event.stopPropagation();
+    window.__onlyVideoExternalBlocked();
+  }
+}, true);
 $('undo').addEventListener('click', () => { $('toast').hidden = true; undoFn?.(); });
 // items: [그림, 글자, 할 일 또는 주소, 오른쪽 작은 글자]
 function openMenu(title, items) {
