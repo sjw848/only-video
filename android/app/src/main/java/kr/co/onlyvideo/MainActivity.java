@@ -22,6 +22,10 @@ import android.net.Uri;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.ViewGroup;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.OutputStream;
 import java.io.IOException;
 import java.io.File;
@@ -54,6 +58,12 @@ public class MainActivity extends Activity {
     private volatile String localMediaTitle = "영상만", localMediaArtist = "", localMediaMime = "audio/mpeg";
     private volatile long localMediaStartMs;
     private volatile boolean localMediaError;
+    private final java.util.concurrent.ExecutorService directDownloadExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile File directDownloadFile;
+    private volatile long directDownloadLength;
+    private volatile String directDownloadMime = "application/octet-stream";
+    private volatile boolean directDownloadBusy;
+    private volatile boolean directDownloadCancelled;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -188,6 +198,97 @@ public class MainActivity extends Activity {
                 exportUri = null;
             }
             notifyExportFinished(success);
+        }
+
+        @JavascriptInterface public synchronized boolean startDirectDownload(String url, String alternateUrl) {
+            if (directDownloadBusy) return false;
+            directDownloadBusy = true;
+            directDownloadCancelled = false;
+            directDownloadLength = 0;
+            directDownloadMime = "application/octet-stream";
+            directDownloadFile = null;
+            directDownloadExecutor.execute(() -> {
+                File output = null;
+                String failure = null;
+                HttpURLConnection connection = null;
+                try {
+                    try {
+                        connection = openAllowedMediaConnection(new URL(url));
+                    } catch (Exception primary) {
+                        if (alternateUrl == null || alternateUrl.isEmpty()) throw primary;
+                        connection = openAllowedMediaConnection(new URL(alternateUrl));
+                    }
+                    String mime = connection.getContentType();
+                    if (mime == null) mime = "application/octet-stream";
+                    mime = mime.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
+                    if (mime.startsWith("text/") || mime.contains("html") || mime.contains("json")) {
+                        throw new IOException("미디어 파일이 아닌 웹페이지가 반환됐습니다.");
+                    }
+                    File dir = new File(getCacheDir(), "direct-downloads");
+                    if (!dir.exists() && !dir.mkdirs()) throw new IOException("임시 저장 폴더를 만들지 못했습니다.");
+                    output = File.createTempFile("media-", ".download", dir);
+                    long expected = connection.getContentLengthLong();
+                    try (InputStream input = connection.getInputStream();
+                         java.io.FileOutputStream stream = new java.io.FileOutputStream(output)) {
+                        byte[] buffer = new byte[64 * 1024];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) {
+                            if (directDownloadCancelled) throw new IOException("다운로드가 취소됐습니다.");
+                            stream.write(buffer, 0, count);
+                        }
+                        stream.getFD().sync();
+                    }
+                    if (!output.isFile() || output.length() == 0) throw new IOException("다운로드된 파일이 비어 있습니다.");
+                    if (expected > 0 && output.length() < expected) throw new IOException("파일을 끝까지 받지 못했습니다.");
+                    directDownloadFile = output;
+                    directDownloadLength = output.length();
+                    directDownloadMime = mime;
+                } catch (Exception error) {
+                    failure = error.getMessage() == null ? "다운로드에 실패했습니다." : error.getMessage();
+                    if (output != null) output.delete();
+                } finally {
+                    if (connection != null) connection.disconnect();
+                    final String message = failure;
+                    final boolean success = message == null && !directDownloadCancelled && directDownloadFile != null;
+                    if (!success && directDownloadFile != null) {
+                        directDownloadFile.delete();
+                        directDownloadFile = null;
+                    }
+                    runOnUiThread(() -> {
+                        if (webView != null) {
+                            String mime = org.json.JSONObject.quote(directDownloadMime);
+                            String error = org.json.JSONObject.quote(message == null ? "" : message);
+                            webView.evaluateJavascript("window.__onlyVideoNativeDownloadReady&&window.__onlyVideoNativeDownloadReady("
+                                    + success + "," + mime + "," + directDownloadLength + "," + error + ")", null);
+                        }
+                    });
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface public synchronized String readDirectDownloadChunk(long offset, int requestedLength) {
+            File file = directDownloadFile;
+            if (file == null || !file.isFile() || offset < 0 || offset >= file.length()) return "";
+            int length = (int) Math.min(Math.min(48 * 1024, Math.max(1, requestedLength)), file.length() - offset);
+            byte[] bytes = new byte[length];
+            try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+                input.seek(offset);
+                input.readFully(bytes);
+                return Base64.encodeToString(bytes, Base64.NO_WRAP);
+            } catch (Exception error) { return ""; }
+        }
+
+        @JavascriptInterface public synchronized void cancelDirectDownload() {
+            directDownloadCancelled = true;
+        }
+
+        @JavascriptInterface public synchronized void finishDirectDownload() {
+            if (directDownloadFile != null) directDownloadFile.delete();
+            directDownloadFile = null;
+            directDownloadLength = 0;
+            directDownloadBusy = false;
+            directDownloadCancelled = false;
         }
 
         @JavascriptInterface public void beginBackupSave(String filename) {
@@ -435,6 +536,44 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void enterPip() {
             runOnUiThread(() -> enterPipIfAllowed());
         }
+    }
+
+    private static boolean isBlockedMediaHost(String host) {
+        String h = host == null ? "" : host.toLowerCase(java.util.Locale.ROOT);
+        return h.equals("youtube.com") || h.endsWith(".youtube.com") || h.equals("youtu.be")
+                || h.equals("googlevideo.com") || h.endsWith(".googlevideo.com")
+                || h.equals("ytimg.com") || h.endsWith(".ytimg.com")
+                || h.equals("youtube-nocookie.com") || h.endsWith(".youtube-nocookie.com");
+    }
+
+    private HttpURLConnection openAllowedMediaConnection(URL initial) throws IOException {
+        URL current = initial;
+        for (int redirects = 0; redirects <= 5; redirects++) {
+            String protocol = current.getProtocol().toLowerCase(java.util.Locale.ROOT);
+            if (!"https".equals(protocol) && !"http".equals(protocol)) throw new IOException("HTTP 또는 HTTPS 주소만 지원합니다.");
+            if (isBlockedMediaHost(current.getHost())) throw new IOException("YouTube 영상 주소는 다운로드할 수 없습니다.");
+            HttpURLConnection connection = (HttpURLConnection) current.openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("User-Agent", "OnlyVideo/1.0 (Android)");
+            connection.setRequestProperty("Accept", "audio/*,video/*,application/octet-stream,*/*;q=0.8");
+            int status = connection.getResponseCode();
+            if (status >= 300 && status < 400) {
+                String location = connection.getHeaderField("Location");
+                connection.disconnect();
+                if (location == null || location.isEmpty()) throw new IOException("파일 주소가 다른 곳으로 이동했습니다.");
+                current = new URL(current, location);
+                continue;
+            }
+            if (status < 200 || status >= 300) {
+                connection.disconnect();
+                throw new IOException("파일 서버 응답 오류 (" + status + ")");
+            }
+            return connection;
+        }
+        throw new IOException("파일 주소 이동이 너무 많습니다.");
     }
 
     private void notifyAutoBackupFolder(boolean success) {
