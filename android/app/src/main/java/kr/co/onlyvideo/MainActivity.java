@@ -304,6 +304,12 @@ public class MainActivity extends Activity {
                 intent.putExtra("mime", localMediaMime);
                 intent.putExtra("startMs", localMediaStartMs);
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
+                if (localMediaMime != null && localMediaMime.startsWith("video/")) {
+                    Intent video = new Intent(MainActivity.this, NativeVideoActivity.class);
+                    video.putExtra("title", localMediaTitle);
+                    video.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    runOnUiThread(() -> startActivity(video));
+                }
                 return true;
             } catch (Exception error) {
                 try { if (localMediaOutput != null) localMediaOutput.close(); } catch (Exception ignored) {}
