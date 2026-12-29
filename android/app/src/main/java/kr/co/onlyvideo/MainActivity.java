@@ -356,14 +356,6 @@ public class MainActivity extends Activity {
             startService(intent);
         }
 
-        @JavascriptInterface public void playLocalAudio(String dataUrl, String title, String mime) {
-            Intent i = new Intent(MainActivity.this, PlaybackService.class);
-            i.setAction(PlaybackService.ACTION_PLAY_DATA_URL);
-            i.putExtra("dataUrl", dataUrl);
-            i.putExtra("title", title);
-            i.putExtra("mime", mime);
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-        }
         @JavascriptInterface public void pause() {
             startService(new Intent(MainActivity.this, PlaybackService.class).setAction(PlaybackService.ACTION_PAUSE));
         }
