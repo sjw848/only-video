@@ -110,6 +110,8 @@ public class PlaybackService extends MediaSessionService {
     @Override public void onCreate() {
         super.onCreate();
         player = new ExoPlayer.Builder(this).build();
+        // Keep local audio playback active while the screen is off.
+        player.setWakeMode(C.WAKE_MODE_LOCAL);
         // Let Media3 request/release Android audio focus and pause/resume around other audio.
         player.setAudioAttributes(
                 new AudioAttributes.Builder()
