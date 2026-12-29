@@ -16,6 +16,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.ValueCallback;
 import android.net.Uri;
 import android.provider.MediaStore;
@@ -61,18 +62,37 @@ public class MainActivity extends Activity {
             ((ViewGroup) webView.getParent()).removeView(webView);
         }
         setContentView(webView);
-        if (!webView.getSettings().getJavaScriptEnabled()) {
-            WebSettings settings = webView.getSettings();
-            settings.setJavaScriptEnabled(true);
-            settings.setDomStorageEnabled(true);
-            settings.setMediaPlaybackRequiresUserGesture(false);
-            settings.setAllowFileAccess(false);
-            settings.setAllowContentAccess(true);
-            webView.setWebViewClient(new WebViewClient());
-            webView.loadUrl("https://sjw848.github.io/only-video/");
-        }
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setSupportMultipleWindows(false);
+        webView.setWebViewClient(new WebViewClient() {
+            private boolean isAppPage(Uri uri) {
+                return uri != null && "sjw848.github.io".equalsIgnoreCase(uri.getHost())
+                        && uri.getPath() != null && uri.getPath().startsWith("/only-video");
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (isAppPage(uri)) return false;
+                view.evaluateJavascript("window.__onlyVideoExternalBlocked&&window.__onlyVideoExternalBlocked()", null);
+                return true;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                Uri uri = Uri.parse(url);
+                if (isAppPage(uri)) return false;
+                view.evaluateJavascript("window.__onlyVideoExternalBlocked&&window.__onlyVideoExternalBlocked()", null);
+                return true;
+            }
+        });
+        if (webView.getUrl() == null) webView.loadUrl("https://sjw848.github.io/only-video/");
         // The WebView can survive Activity recreation, so attach the chooser to the current Activity every time.
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
+                return false;
+            }
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
                 if (fileChooserCallback != null) fileChooserCallback.onReceiveValue(null);
