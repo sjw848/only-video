@@ -82,9 +82,10 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             private boolean isAppPage(Uri uri) {
                 return uri != null && "sjw848.github.io".equalsIgnoreCase(uri.getHost())
-                        && uri.getPath() != null && uri.getPath().startsWith("/only-video");
+                        && uri.getPath() != null && (uri.getPath().equals("/only-video") || uri.getPath().startsWith("/only-video/"));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (!request.isForMainFrame()) return false;
                 Uri uri = request.getUrl();
                 if (isAppPage(uri)) return false;
                 view.evaluateJavascript("window.__onlyVideoExternalBlocked&&window.__onlyVideoExternalBlocked()", null);
@@ -227,7 +228,7 @@ public class MainActivity extends Activity {
                     File dir = new File(getCacheDir(), "direct-downloads");
                     if (!dir.exists() && !dir.mkdirs()) throw new IOException("임시 저장 폴더를 만들지 못했습니다.");
                     output = File.createTempFile("media-", ".download", dir);
-                    long expected = connection.getContentLengthLong();
+                    long expected = connection.getContentLength();
                     try (InputStream input = connection.getInputStream();
                          java.io.FileOutputStream stream = new java.io.FileOutputStream(output)) {
                         byte[] buffer = new byte[64 * 1024];
