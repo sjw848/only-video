@@ -528,20 +528,6 @@ body.music-mode #wtext button[aria-current]{color:#fff0f4;text-shadow:0 0 18px #
  #watch.music-player .music-hint{display:none}
 }
 
-/* 삼성 인터넷용 데스크톱 레이아웃: 재생 방식이나 브라우저 UA는 변경하지 않음 */
-body.samsung-desktop{--side:248px}
-body.samsung-desktop #nav{position:fixed!important;inset:0 auto calc(var(--bar) + var(--safe)) 0!important;width:var(--side)!important;display:flex!important;padding:22px 12px!important;border-right:1px solid var(--line)!important;border-bottom:0!important;overflow-y:auto!important}
-body.samsung-desktop #top{margin-left:var(--side)!important;padding:22px 32px 6px!important}
-body.samsung-desktop .page{margin-left:var(--side)!important;padding:22px 32px calc(48px + var(--bar) + var(--safe))!important}
-body.samsung-desktop #offline{margin-left:calc(var(--side) + 32px)!important}
-body.samsung-desktop #ylist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}
-body.samsung-desktop #watch{grid-template-columns:minmax(0,1fr) minmax(260px,340px)!important;grid-template-rows:minmax(0,1fr)!important}
-body.samsung-desktop #watch>.stage{grid-column:1!important;grid-row:1!important}
-body.samsung-desktop #watch>#queue{grid-column:2!important;grid-row:1!important;display:block!important;max-height:100%;overflow:auto}
-body.samsung-desktop #watch>#lyric{grid-column:2!important;grid-row:1!important;width:auto!important;max-height:100%!important;overflow:auto}
-body.samsung-desktop #accountbar{gap:10px}
-body.samsung-desktop #samsungdesktop{border:1px solid #ffb3c166;background:#7d2338;color:#fff}
-#samsungdesktop[aria-pressed="true"]::before{content:"✓";font-weight:700}
 @media(max-width:900px){
   body.samsung-desktop #nav{width:210px!important}
   body.samsung-desktop{--side:210px}
@@ -588,7 +574,6 @@ body.samsung-desktop #samsungdesktop{border:1px solid #ffb3c166;background:#7d23
   <div id="accountbar">
     <button type="button" class="quiet" id="accounttoggle">공유 주소 동기화</button>
     <span id="accountstate">같은 공유 주소를 입력한 기기끼리 보관함을 공유합니다.</span>
-    <button type="button" class="quiet" id="samsungdesktop" aria-pressed="false" title="삼성 인터넷에서 넓은 화면 배치를 사용합니다. 백그라운드 재생 설정은 아닙니다.">데스크톱 보기</button>
   </div>
   <section id="accountpanel" hidden aria-label="공유 주소 및 클라우드 동기화">
     <h2>기기 공유 주소</h2>
@@ -3256,3 +3241,6 @@ initCloud();
 </script>
 </body>
 </html>
+// 데스크톱 레이아웃 전환 기능 제거: 이전 설정값도 정리한다.
+try { localStorage.removeItem('only-video.samsung-desktop-layout'); } catch {}
+document.body.classList.remove('samsung-desktop');
