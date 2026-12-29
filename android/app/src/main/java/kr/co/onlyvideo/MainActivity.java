@@ -5,8 +5,10 @@ import android.app.PictureInPictureParams;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.Context;
+import android.content.ContentValues;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
 import android.util.Rational;
 import android.webkit.JavascriptInterface;
@@ -16,6 +18,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.ValueCallback;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.ViewGroup;
 import java.io.OutputStream;
@@ -41,6 +44,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileChooserCallback;
     private volatile OutputStream backupOutput;
     private volatile OutputStream exportOutput;
+    private volatile Uri exportUri;
     private volatile String backupWriteError;
     private volatile java.io.FileOutputStream autoSnapshotOutput;
     private volatile boolean autoSnapshotError;
@@ -97,12 +101,37 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     exportOutput = null;
+                    exportUri = null;
+                    String contentType = mime == null || mime.isEmpty()
+                            ? "application/octet-stream" : mime;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                        values.put(MediaStore.MediaColumns.MIME_TYPE, contentType);
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                                Environment.DIRECTORY_DOWNLOADS + "/OnlyVideo");
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                        exportUri = getContentResolver().insert(
+                                MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                        if (exportUri == null) throw new IOException("다운로드 파일을 만들지 못했습니다.");
+                        exportOutput = getContentResolver().openOutputStream(exportUri, "w");
+                        if (exportOutput == null) throw new IOException("다운로드 파일을 열지 못했습니다.");
+                        notifyExportPicker(true);
+                        return;
+                    }
                     Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     create.addCategory(Intent.CATEGORY_OPENABLE);
-                    create.setType(mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+                    create.setType(contentType);
                     create.putExtra(Intent.EXTRA_TITLE, filename);
                     startActivityForResult(create, REQUEST_EXPORT_CREATE);
-                } catch (Exception error) { notifyExportPicker(false); }
+                } catch (Exception error) {
+                    if (exportUri != null) {
+                        try { getContentResolver().delete(exportUri, null, null); } catch (Exception ignored) {}
+                    }
+                    exportUri = null;
+                    exportOutput = null;
+                    notifyExportPicker(false);
+                }
             });
         }
 
@@ -118,9 +147,26 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public synchronized void finishExportSave(boolean requestedSuccess) {
             boolean success = requestedSuccess && exportOutput != null;
-            try { if (exportOutput != null) exportOutput.close(); }
-            catch (Exception error) { success = false; }
+            try {
+                if (exportOutput != null) exportOutput.close();
+            } catch (Exception error) {
+                success = false;
+            }
             exportOutput = null;
+            if (exportUri != null) {
+                try {
+                    if (success && Build.VERSION.SDK_INT >= 29) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        success = getContentResolver().update(exportUri, values, null, null) > 0;
+                    }
+                    if (!success) getContentResolver().delete(exportUri, null, null);
+                } catch (Exception error) {
+                    success = false;
+                    try { getContentResolver().delete(exportUri, null, null); } catch (Exception ignored) {}
+                }
+                exportUri = null;
+            }
             notifyExportFinished(success);
         }
 
