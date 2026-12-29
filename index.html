@@ -669,8 +669,6 @@ body.samsung-desktop #samsungdesktop{border:1px solid #ffb3c166;background:#7d23
 <main class="page" id="down" hidden>
   <h1>영상 다운</h1>
   <form id="dform" novalidate><input id="durl" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" spellcheck="false" aria-label="영상 주소" aria-describedby="dmsg" placeholder="영상 주소 붙여넣기"><button type="submit">확인</button></form>
-  <div class="row" style="margin-top:12px"><a class="btn quiet" id="external-downloader" href="https://turboscribe.ai/ko/downloader/youtube/video?utm_source=only-video" target="_blank" rel="noopener noreferrer">외부 영상 도구 이용하기 ↗</a></div>
-  <p class="note">선택하면 TurboScribe가 새 탭에서 열립니다. 외부 사이트의 이용 조건과 권리 정책을 확인하세요.</p>
   <p id="dmsg" role="status"></p>
   <a class="btn quiet" id="dopen" target="_blank" rel="noopener noreferrer" hidden>새 창에서 열기</a>
   <article id="dcard" aria-label="영상 정보" hidden>
@@ -1261,7 +1259,20 @@ async function aboutFile(u) {
   const stop = new AbortController();
   let r;
   try { r = await fetch(u, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
-  catch { const e = new Say('이 사이트는 다른 앱에서 받는 걸 막아 뒀거나 주소가 틀렸어요. 내 영상이라면 새 창에서 직접 저장한 뒤 내 파일 넣기로 넣어 주세요.'); e.link = u.href; throw e; }
+  catch {
+    let name = u.pathname.split('/').pop();
+    try { name = decodeURIComponent(name); } catch {}
+    if (window.OnlyVideoNative?.startDirectDownload && MEDIA.test(name)) {
+      const ext = name.split('.').pop().toLowerCase();
+      const type = Object.keys(EXT).find(k => EXT[k] === ext) || 'application/octet-stream';
+      const isVideo = !/^audio\\//.test(type) && !/^(mp3|m4a|aac|wav|flac|ogg)$/i.test(ext);
+      return { kind: 'file', open: false, title: name.replace(/\\.[^.]+$/, '').replace(/_/g, ' ').normalize('NFC'),
+        name, url: u.href, type, size: 0, len: 0, pic: null, src: u.href, video: isVideo };
+    }
+    const e = new Say('이 서버는 웹앱의 파일 접근을 허용하지 않습니다. Android 앱에서는 네이티브 다운로드를 시도할 수 있고, 일반 브라우저에서는 서버가 CORS를 허용해야 앱 보관함에 저장할 수 있습니다.');
+    e.link = u.href;
+    throw e;
+  }
   const end = new URL(r.url || u), type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), size = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0;
   stop.abort();
   if (!r.ok) throw new Say(`파일을 찾지 못했어요. 주소를 다시 확인해 주세요. (${r.status})`);
@@ -1400,22 +1411,70 @@ async function runJob(j) {
   awake();
   runJobs();
 }
+let nativeDownloadResolve = null;
+window.__onlyVideoNativeDownloadReady = (ok, mime, size, error) => {
+  const resolve = nativeDownloadResolve;
+  nativeDownloadResolve = null;
+  resolve?.({ ok: !!ok, mime: mime || 'application/octet-stream', size: Number(size) || 0, error: error || '' });
+};
 async function download(j) {
+  const native = window.OnlyVideoNative;
+  if (native?.startDirectDownload && native?.readDirectDownloadChunk && native?.finishDirectDownload) {
+    const result = await new Promise(resolve => {
+      nativeDownloadResolve = resolve;
+      if (!native.startDirectDownload(j.url, j.alt || '')) {
+        nativeDownloadResolve = null;
+        resolve({ ok: false, error: '다른 다운로드가 진행 중입니다. 잠시 뒤 다시 시도해 주세요.' });
+        return;
+      }
+      j.stop.signal.addEventListener('abort', () => native.cancelDirectDownload?.(), { once: true });
+    });
+    if (j.stop.signal.aborted) {
+      native.finishDirectDownload();
+      throw new Error('stop');
+    }
+    if (!result.ok) {
+      native.finishDirectDownload();
+      throw new Say(result.error || '파일을 받지 못했어요.');
+    }
+    const parts = [];
+    try {
+      for (let offset = 0; offset < result.size; offset += 48 * 1024) {
+        if (j.stop.signal.aborted) throw new Error('stop');
+        const encoded = native.readDirectDownloadChunk(offset, 48 * 1024);
+        if (!encoded) throw new Error('다운로드 파일을 읽지 못했어요.');
+        const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        parts.push(bytes);
+        const got = Math.min(result.size, offset + bytes.length);
+        const percent = Math.min(99, Math.floor(got / result.size * 100));
+        paintJob(j, percent, percent + '% · ' + mb(got) + ' / ' + mb(result.size));
+      }
+      paintJob(j, 100, '보관함에 저장하는 중…');
+      const type = (result.mime || '').split(';')[0].trim().toLowerCase();
+      const ext = j.name.split('.').pop().toLowerCase();
+      const real = /^(audio|video)\//.test(type) ? type : Object.keys(EXT).find(k => EXT[k] === ext) || 'video/mp4';
+      return await store(new Blob(parts, { type: real }), j,
+        !/^audio\//.test(real) && !/^(mp3|m4a|aac|wav|flac)$/.test(ext));
+    } finally {
+      native.finishDirectDownload();
+    }
+  }
   const ask = u => fetch(u, { signal: j.stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
   let r = await ask(j.url).catch(e => { if (!j.alt || j.stop.signal.aborted) throw e; });
   if (j.alt && !r?.ok) r = await ask(j.alt);
-  if (!r.ok) throw new Say(`파일을 받지 못했어요. (${r.status})`);
+  if (!r.ok) throw new Say('파일을 받지 못했어요. (' + r.status + ')');
   if (TUBE.test(new URL(r.url || j.url).hostname)) throw new Say('유튜브 영상은 저장할 수 없어요.');
   const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), total = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || j.size || 0, parts = [];
   if (/^text\//.test(type)) throw new Say('영상 파일이 아니에요.');
   let got = 0;
-  for (const rd = r.body.getReader();;) {
+  for (const rd of r.body.getReader();;) {
     const { done, value } = await rd.read();
     if (done) break;
     parts.push(value);
     got += value.length;
-    const p = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
-    paintJob(j, p, total ? `${p}% · ${mb(got)} / ${mb(total)}` : `${mb(got)} 받는 중`);
+    const percent = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
+    paintJob(j, percent, total ? percent + '% · ' + mb(got) + ' / ' + mb(total) : mb(got) + ' 받는 중');
   }
   if (!got || (+r.headers.get('content-length') && got < total)) throw new Error('cut');
   paintJob(j, 100, '저장하는 중…');
