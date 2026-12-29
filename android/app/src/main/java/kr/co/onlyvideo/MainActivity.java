@@ -35,10 +35,12 @@ public class MainActivity extends Activity {
     private static final int REQUEST_FILE_CHOOSER = 9101;
     private static final int REQUEST_BACKUP_CREATE = 9102;
     private static final int REQUEST_AUTO_BACKUP_FOLDER = 9103;
+    private static final int REQUEST_EXPORT_CREATE = 9104;
     private static final String AUTO_BACKUP_PREFS = "only_video_auto_backup";
     private static final String AUTO_BACKUP_WORK = "only-video-auto-backup";
     private ValueCallback<Uri[]> fileChooserCallback;
     private volatile OutputStream backupOutput;
+    private volatile OutputStream exportOutput;
     private volatile String backupWriteError;
     private volatile java.io.FileOutputStream autoSnapshotOutput;
     private volatile boolean autoSnapshotError;
@@ -86,6 +88,37 @@ public class MainActivity extends Activity {
     }
 
     public class NativeBridge {
+        @JavascriptInterface public void beginExportSave(String filename, String mime) {
+            runOnUiThread(() -> {
+                try {
+                    exportOutput = null;
+                    Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    create.addCategory(Intent.CATEGORY_OPENABLE);
+                    create.setType(mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+                    create.putExtra(Intent.EXTRA_TITLE, filename);
+                    startActivityForResult(create, REQUEST_EXPORT_CREATE);
+                } catch (Exception error) { notifyExportPicker(false); }
+            });
+        }
+
+        @JavascriptInterface public synchronized boolean writeExportChunk(String encoded) {
+            if (exportOutput == null) return false;
+            try { exportOutput.write(Base64.decode(encoded, Base64.DEFAULT)); return true; }
+            catch (Exception error) {
+                try { exportOutput.close(); } catch (Exception ignored) {}
+                exportOutput = null;
+                return false;
+            }
+        }
+
+        @JavascriptInterface public synchronized void finishExportSave(boolean requestedSuccess) {
+            boolean success = requestedSuccess && exportOutput != null;
+            try { if (exportOutput != null) exportOutput.close(); }
+            catch (Exception error) { success = false; }
+            exportOutput = null;
+            notifyExportFinished(success);
+        }
+
         @JavascriptInterface public void beginBackupSave(String filename) {
             runOnUiThread(() -> {
                 try {
@@ -334,6 +367,16 @@ public class MainActivity extends Activity {
         if (webView != null) webView.evaluateJavascript("window.__onlyVideoAutoBackupStatus && window.__onlyVideoAutoBackupStatus(" + encoded + ")", null);
     }
 
+    private void notifyExportPicker(boolean success) {
+        if (webView != null) webView.evaluateJavascript(
+                "window.__onlyVideoExportPickerResult && window.__onlyVideoExportPickerResult(" + success + ")", null);
+    }
+
+    private void notifyExportFinished(boolean success) {
+        if (webView != null) webView.evaluateJavascript(
+                "window.__onlyVideoExportFinished && window.__onlyVideoExportFinished(" + success + ")", null);
+    }
+
     private void notifyBackupPicker(boolean success) {
         if (webView != null) webView.evaluateJavascript(
                 "window.__onlyVideoBackupPickerResult && window.__onlyVideoBackupPickerResult(" + success + ")", null);
@@ -362,6 +405,22 @@ public class MainActivity extends Activity {
                     notifyAutoBackupFolder(true);
                 } catch (Exception error) { notifyAutoBackupFolder(false); }
             } else notifyAutoBackupFolder(false);
+            return;
+        }
+        if (requestCode == REQUEST_EXPORT_CREATE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    exportOutput = getContentResolver().openOutputStream(data.getData(), "w");
+                    if (exportOutput == null) throw new IOException("저장 파일을 열지 못했어요.");
+                    notifyExportPicker(true);
+                } catch (Exception error) {
+                    exportOutput = null;
+                    notifyExportPicker(false);
+                }
+            } else {
+                exportOutput = null;
+                notifyExportPicker(false);
+            }
             return;
         }
         if (requestCode == REQUEST_BACKUP_CREATE) {
