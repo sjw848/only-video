@@ -1260,7 +1260,22 @@ async function aboutFile(u) {
   const stop = new AbortController();
   let r;
   try { r = await fetch(u, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
-  catch { const e = new Say('이 사이트는 다른 앱에서 받는 걸 막아 뒀거나 주소가 틀렸어요. 내 영상이라면 새 창에서 직접 저장한 뒤 내 파일 넣기로 넣어 주세요.'); e.link = u.href; throw e; }
+  catch {
+    // A WebView fetch can fail only because the remote host omits CORS headers.
+    // Let the Android native downloader fetch known direct media URLs instead.
+    let name = u.pathname.split('/').pop();
+    try { name = decodeURIComponent(name); } catch {}
+    if (!MEDIA.test(name)) {
+      const e = new Say('이 서버가 웹 미리보기를 허용하지 않으며 주소에 파일 확장자도 없습니다. 직접 미디어 파일 주소를 사용해 주세요.');
+      e.link = u.href;
+      throw e;
+    }
+    const ext = name.split('.').pop().toLowerCase();
+    const type = Object.keys(EXT).find(k => EXT[k] === ext) || 'application/octet-stream';
+    const isVideo = !/^audio\\//.test(type) && !/^(mp3|m4a|aac|wav|flac|ogg)$/i.test(ext);
+    return { kind: 'file', open: false, title: name.replace(/\\.[^.]+$/, '').replace(/_/g, ' ').normalize('NFC'),
+      name, url: u.href, type, size: 0, len: 0, pic: null, src: u.href, video: isVideo };
+  }
   const end = new URL(r.url || u), type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), size = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0;
   stop.abort();
   if (!r.ok) throw new Say(`파일을 찾지 못했어요. 주소를 다시 확인해 주세요. (${r.status})`);
