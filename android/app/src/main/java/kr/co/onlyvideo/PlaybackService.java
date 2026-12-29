@@ -89,12 +89,23 @@ public class PlaybackService extends MediaSessionService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable progressTicker = new Runnable() {
         @Override public void run() {
-            if (player != null && player.isPlaying()) {
-                BackgroundWebViewHolder.dispatch("native-progress", player.getCurrentPosition());
-            }
+            if (player == null || !player.isPlaying()) return;
+            BackgroundWebViewHolder.dispatch("native-progress", player.getCurrentPosition());
             handler.postDelayed(this, 500);
         }
     };
+
+    // Do not keep a 2 Hz main-thread ticker alive while playback is paused or idle.
+    private void startProgressTicker() {
+        stopProgressTicker();
+        if (player != null && player.isPlaying()) {
+            handler.post(progressTicker);
+        }
+    }
+
+    private void stopProgressTicker() {
+        handler.removeCallbacks(progressTicker);
+    }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -104,12 +115,12 @@ public class PlaybackService extends MediaSessionService {
         player.addListener(new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean isPlaying) {
                 BackgroundWebViewHolder.dispatch(isPlaying ? "native-playing" : "native-paused", player.getCurrentPosition());
+                if (isPlaying) startProgressTicker(); else stopProgressTicker();
             }
             @Override public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) BackgroundWebViewHolder.dispatch("native-ended", player.getCurrentPosition());
             }
         });
-        handler.post(progressTicker);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
