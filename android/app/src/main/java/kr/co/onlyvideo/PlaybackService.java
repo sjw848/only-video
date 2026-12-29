@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.util.Base64;
 import androidx.annotation.Nullable;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
@@ -18,8 +20,6 @@ import java.io.File;
 
 public class PlaybackService extends MediaSessionService {
     public static final String ACTION_PLAY_FILE = "kr.co.onlyvideo.PLAY_FILE";
-    // Backward compatibility for the existing JavaScript bridge.
-    public static final String ACTION_PLAY_DATA_URL = "kr.co.onlyvideo.PLAY_DATA_URL";
     public static final String ACTION_PAUSE = "kr.co.onlyvideo.PAUSE";
     public static final String ACTION_PLAY = "kr.co.onlyvideo.PLAY";
     public static final String ACTION_SEEK = "kr.co.onlyvideo.SEEK";
@@ -89,27 +89,47 @@ public class PlaybackService extends MediaSessionService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable progressTicker = new Runnable() {
         @Override public void run() {
-            if (player != null && player.isPlaying()) {
-                BackgroundWebViewHolder.dispatch("native-progress", player.getCurrentPosition());
-            }
+            if (player == null || !player.isPlaying()) return;
+            BackgroundWebViewHolder.dispatch("native-progress", player.getCurrentPosition());
             handler.postDelayed(this, 500);
         }
     };
 
+    // Do not keep a 2 Hz main-thread ticker alive while playback is paused or idle.
+    private void startProgressTicker() {
+        stopProgressTicker();
+        if (player != null && player.isPlaying()) {
+            handler.post(progressTicker);
+        }
+    }
+
+    private void stopProgressTicker() {
+        handler.removeCallbacks(progressTicker);
+    }
+
     @Override public void onCreate() {
         super.onCreate();
         player = new ExoPlayer.Builder(this).build();
+        // Keep local audio playback active while the screen is off.
+        player.setWakeMode(C.WAKE_MODE_LOCAL);
+        // Let Media3 request/release Android audio focus and pause/resume around other audio.
+        player.setAudioAttributes(
+                new AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(),
+                true);
         routingPlayer = new QueueRoutingPlayer(player);
         session = new MediaSession.Builder(this, routingPlayer).build();
         player.addListener(new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean isPlaying) {
                 BackgroundWebViewHolder.dispatch(isPlaying ? "native-playing" : "native-paused", player.getCurrentPosition());
+                if (isPlaying) startProgressTicker(); else stopProgressTicker();
             }
             @Override public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) BackgroundWebViewHolder.dispatch("native-ended", player.getCurrentPosition());
             }
         });
-        handler.post(progressTicker);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -119,29 +139,6 @@ public class PlaybackService extends MediaSessionService {
             updateQueueNavigation(
                     intent.getBooleanExtra("hasNext", false),
                     intent.getBooleanExtra("hasPrevious", false));
-        } else if (ACTION_PLAY_DATA_URL.equals(action)) {
-            String dataUrl = intent.getStringExtra("dataUrl");
-            String title = intent.getStringExtra("title");
-            String mime = intent.getStringExtra("mime");
-            try {
-                int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
-                if (comma < 0) throw new IllegalArgumentException("Invalid audio data");
-                byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
-                File file = new File(getCacheDir(), "current-media");
-                java.io.FileOutputStream out = new java.io.FileOutputStream(file, false);
-                try { out.write(bytes); out.flush(); out.getFD().sync(); } finally { out.close(); }
-                MediaMetadata metadata = new MediaMetadata.Builder()
-                        .setTitle(title == null ? "영상만" : title).build();
-                MediaItem item = new MediaItem.Builder().setUri(Uri.fromFile(file))
-                        .setMimeType(mime == null || mime.isEmpty() ? "audio/mpeg" : mime)
-                        .setMediaMetadata(metadata).build();
-                player.setMediaItem(item);
-                player.prepare();
-                player.play();
-            } catch (Exception error) {
-                BackgroundWebViewHolder.dispatch("native-error", 0);
-                stopSelf();
-            }
         } else if (ACTION_PLAY_FILE.equals(action)) {
             String path = intent.getStringExtra("path");
             String title = intent.getStringExtra("title");

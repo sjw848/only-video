@@ -669,8 +669,7 @@ body.samsung-desktop #samsungdesktop{border:1px solid #ffb3c166;background:#7d23
 <main class="page" id="down" hidden>
   <h1>영상 다운</h1>
   <form id="dform" novalidate><input id="durl" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" spellcheck="false" aria-label="영상 주소" aria-describedby="dmsg" placeholder="영상 주소 붙여넣기"><button type="submit">확인</button></form>
-  <div class="row" style="margin-top:12px"><a class="btn quiet" id="external-downloader" href="https://turboscribe.ai/ko/downloader/youtube/video?utm_source=only-video" target="_blank" rel="noopener noreferrer">외부 영상 도구 이용하기 ↗</a></div>
-  <p class="note">선택하면 TurboScribe가 새 탭에서 열립니다. 외부 사이트의 이용 조건과 권리 정책을 확인하세요.</p>
+  <p class="note">다운로드가 허용된 직접 파일 주소는 이 화면에서 바로 보관함에 저장됩니다. YouTube 링크는 정보 확인과 재생만 지원합니다.</p>
   <p id="dmsg" role="status"></p>
   <a class="btn quiet" id="dopen" target="_blank" rel="noopener noreferrer" hidden>새 창에서 열기</a>
   <article id="dcard" aria-label="영상 정보" hidden>
@@ -1261,7 +1260,22 @@ async function aboutFile(u) {
   const stop = new AbortController();
   let r;
   try { r = await fetch(u, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
-  catch { const e = new Say('이 사이트는 다른 앱에서 받는 걸 막아 뒀거나 주소가 틀렸어요. 내 영상이라면 새 창에서 직접 저장한 뒤 내 파일 넣기로 넣어 주세요.'); e.link = u.href; throw e; }
+  catch {
+    // A WebView fetch can fail only because the remote host omits CORS headers.
+    // Let the Android native downloader fetch known direct media URLs instead.
+    let name = u.pathname.split('/').pop();
+    try { name = decodeURIComponent(name); } catch {}
+    if (!MEDIA.test(name)) {
+      const e = new Say('이 서버가 웹 미리보기를 허용하지 않으며 주소에 파일 확장자도 없습니다. 직접 미디어 파일 주소를 사용해 주세요.');
+      e.link = u.href;
+      throw e;
+    }
+    const ext = name.split('.').pop().toLowerCase();
+    const type = Object.keys(EXT).find(k => EXT[k] === ext) || 'application/octet-stream';
+    const isVideo = !/^audio\\//.test(type) && !/^(mp3|m4a|aac|wav|flac|ogg)$/i.test(ext);
+    return { kind: 'file', open: false, title: name.replace(/\\.[^.]+$/, '').replace(/_/g, ' ').normalize('NFC'),
+      name, url: u.href, type, size: 0, len: 0, pic: null, src: u.href, video: isVideo };
+  }
   const end = new URL(r.url || u), type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), size = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0;
   stop.abort();
   if (!r.ok) throw new Say(`파일을 찾지 못했어요. 주소를 다시 확인해 주세요. (${r.status})`);
@@ -1373,7 +1387,7 @@ function addJob(j) {
   runJobs();
 }
 function runJobs() {
-  for (const [kind, max] of [['get', 2], ['mp3', 1]]) {
+  for (const [kind, max] of [['get', 1], ['mp3', 1]]) {
     while (jobs.filter(j => j.kind === kind && j.state === 'run').length < max) {
       const j = jobs.find(j => j.kind === kind && j.state === 'wait');
       if (!j) break;
@@ -1400,22 +1414,70 @@ async function runJob(j) {
   awake();
   runJobs();
 }
+let nativeDownloadResolve = null;
+window.__onlyVideoNativeDownloadReady = (ok, mime, size, error) => {
+  const resolve = nativeDownloadResolve;
+  nativeDownloadResolve = null;
+  resolve?.({ ok: !!ok, mime: mime || 'application/octet-stream', size: Number(size) || 0, error: error || '' });
+};
 async function download(j) {
+  const native = window.OnlyVideoNative;
+  if (native?.startDirectDownload && native?.readDirectDownloadChunk && native?.finishDirectDownload) {
+    const result = await new Promise(resolve => {
+      nativeDownloadResolve = resolve;
+      if (!native.startDirectDownload(j.url, j.alt || '')) {
+        nativeDownloadResolve = null;
+        resolve({ ok: false, error: '다른 다운로드가 진행 중입니다. 잠시 뒤 다시 시도해 주세요.' });
+        return;
+      }
+      j.stop.signal.addEventListener('abort', () => native.cancelDirectDownload?.(), { once: true });
+    });
+    if (j.stop.signal.aborted) {
+      native.finishDirectDownload();
+      throw new Error('stop');
+    }
+    if (!result.ok) {
+      native.finishDirectDownload();
+      throw new Say(result.error || '파일을 받지 못했어요.');
+    }
+    const parts = [];
+    try {
+      for (let offset = 0; offset < result.size; offset += 48 * 1024) {
+        if (j.stop.signal.aborted) throw new Error('stop');
+        const encoded = native.readDirectDownloadChunk(offset, 48 * 1024);
+        if (!encoded) throw new Error('다운로드 파일을 읽지 못했어요.');
+        const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        parts.push(bytes);
+        const got = Math.min(result.size, offset + bytes.length);
+        const percent = Math.min(99, Math.floor(got / result.size * 100));
+        paintJob(j, percent, percent + '% · ' + mb(got) + ' / ' + mb(result.size));
+      }
+      paintJob(j, 100, '보관함에 저장하는 중…');
+      const type = (result.mime || '').split(';')[0].trim().toLowerCase();
+      const ext = j.name.split('.').pop().toLowerCase();
+      const real = /^(audio|video)\//.test(type) ? type : Object.keys(EXT).find(k => EXT[k] === ext) || 'video/mp4';
+      return await store(new Blob(parts, { type: real }), j,
+        !/^audio\//.test(real) && !/^(mp3|m4a|aac|wav|flac)$/.test(ext));
+    } finally {
+      native.finishDirectDownload();
+    }
+  }
   const ask = u => fetch(u, { signal: j.stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
   let r = await ask(j.url).catch(e => { if (!j.alt || j.stop.signal.aborted) throw e; });
   if (j.alt && !r?.ok) r = await ask(j.alt);
-  if (!r.ok) throw new Say(`파일을 받지 못했어요. (${r.status})`);
+  if (!r.ok) throw new Say('파일을 받지 못했어요. (' + r.status + ')');
   if (TUBE.test(new URL(r.url || j.url).hostname)) throw new Say('유튜브 영상은 저장할 수 없어요.');
   const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), total = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || j.size || 0, parts = [];
   if (/^text\//.test(type)) throw new Say('영상 파일이 아니에요.');
   let got = 0;
-  for (const rd = r.body.getReader();;) {
+  for (const rd of r.body.getReader();;) {
     const { done, value } = await rd.read();
     if (done) break;
     parts.push(value);
     got += value.length;
-    const p = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
-    paintJob(j, p, total ? `${p}% · ${mb(got)} / ${mb(total)}` : `${mb(got)} 받는 중`);
+    const percent = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
+    paintJob(j, percent, total ? percent + '% · ' + mb(got) + ' / ' + mb(total) : mb(got) + ' 받는 중');
   }
   if (!got || (+r.headers.get('content-length') && got < total)) throw new Error('cut');
   paintJob(j, 100, '저장하는 중…');
@@ -1590,18 +1652,42 @@ async function dropFile(t) {
   if (playing) { playing.tracks = playing.tracks.filter(x => x.v !== t.v); drawQueue(); paintBar(); }
   toast(`지웠어요: ${t.title}`);
 }
-// 앱 안의 내 파일을 기기의 다운로드 폴더로 꺼낸다
+// 앱 안의 파일을 Android 저장 위치 선택창으로 내보낸다.
+let exportPickerResolve = null, exportFinishResolve = null;
+window.__onlyVideoExportPickerResult = ok => { exportPickerResolve?.(!!ok); exportPickerResolve = null; };
+window.__onlyVideoExportFinished = ok => { exportFinishResolve?.(!!ok); exportFinishResolve = null; };
 async function exportSong(t) {
   const r = await songs('readonly', s => s.get(t.v)).catch(() => null);
   if (!r) return toast('파일을 찾지 못했어요.');
-  const a = el('a'), url = URL.createObjectURL(r.blob);
-  a.href = url;
-  a.download = ((t.by ? t.by + ' - ' : '') + t.title).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120) + '.' + (EXT[r.blob.type] || (t.video ? 'mp4' : 'mp3'));
-  document.body.append(a);
-  a.click();
-  a.remove();
+  const ext = EXT[r.blob.type] || (t.video ? 'mp4' : 'mp3');
+  const filename = (((t.by ? t.by + ' - ' : '') + t.title).replace(/[\\\\/:*?"<>|]/g, ' ').slice(0, 120) || 'only-video') + '.' + ext;
+  const native = window.OnlyVideoNative;
+  if (native?.beginExportSave && native?.writeExportChunk && native?.finishExportSave) {
+    const picked = new Promise(resolve => { exportPickerResolve = resolve; });
+    native.beginExportSave(filename, r.blob.type || 'application/octet-stream');
+    if (!await picked) return toast('저장을 취소했거나 파일을 만들지 못했어요.');
+    try {
+      const chunkSize = 48 * 1024;
+      for (let offset = 0; offset < r.blob.size; offset += chunkSize) {
+        const bytes = new Uint8Array(await r.blob.slice(offset, offset + chunkSize).arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        if (!native.writeExportChunk(btoa(binary))) throw new Error('write');
+      }
+      const finished = new Promise(resolve => { exportFinishResolve = resolve; });
+      native.finishExportSave(true);
+      if (!await finished) throw new Error('finish');
+      toast('기기에 파일을 저장했어요.');
+    } catch {
+      native.finishExportSave(false);
+      toast('파일 저장에 실패했어요. 다시 시도해 주세요.');
+    }
+    return;
+  }
+  const url = URL.createObjectURL(r.blob), a = el('a');
+  a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 6e4);
-  toast('기기의 다운로드 폴더에 저장했어요.');
+  toast('파일 저장을 요청했어요.');
 }
 $('fsort').addEventListener('change', () => drawFiles());
 document.querySelectorAll('#fkind button').forEach(b => b.addEventListener('click', () => { kindOnly = b.value; drawFiles(); }));
@@ -1773,6 +1859,7 @@ function toast(text, undo) {
   $('toast').hidden = false;
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 7000 : 4000);
 }
+window.__onlyVideoExternalBlocked = () => toast('이 링크는 앱 외부로 이동하지 않도록 차단했어요.');
 $('undo').addEventListener('click', () => { $('toast').hidden = true; undoFn?.(); });
 // items: [그림, 글자, 할 일 또는 주소, 오른쪽 작은 글자]
 function openMenu(title, items) {
@@ -2137,11 +2224,13 @@ $('volume').addEventListener('input',()=>{
   applyVolume();
 });
 applyVolume();
-const pos = () => { try { return (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
-const len = () => { try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
+const pos = () => { if (current?.file && nativeLocalActive) return nativePosition; try { return (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
+const len = () => { if (current?.file && nativeLocalActive) return nativeDuration; try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
 function seekTo(s) {
   s = Math.max(0, Math.min(s, len() || s));
-  if (current?.file) media().currentTime = s; else pl()?.seekTo(s, true);
+  if (current?.file && nativeLocalActive) window.OnlyVideoNative?.seekLocalMedia?.(Math.round(s * 1000));
+  else if (current?.file) media().currentTime = s;
+  else pl()?.seekTo(s, true);
   paintTime(s);
 }
 let holding = false;
@@ -2157,11 +2246,17 @@ function paintTime(at = pos()) {
 $('seek').addEventListener('input', () => { holding = true; $('tnow').textContent = clock($('seek').value / 1000 * len()); });
 $('seek').addEventListener('change', () => { holding = false; seekTo($('seek').value / 1000 * len()); });
 const hold = on => { running = on; paintBar(); };
-function pause() { if (current?.file) media().pause(); else pl()?.pauseVideo?.(); }
+function pause() {
+  if (current?.file && nativeLocalActive) window.OnlyVideoNative?.controlLocalMedia?.('pause');
+  else if (current?.file) media().pause();
+  else pl()?.pauseVideo?.();
+}
 function toggle() {
   if (!$('panel').hidden) return $('again').click();
   if (running) return pause();
-  if (current?.file) media().play().catch(() => {}); else pl()?.playVideo?.();
+  if (current?.file && nativeLocalActive) window.OnlyVideoNative?.controlLocalMedia?.('play');
+  else if (current?.file) media().play().catch(() => {});
+  else pl()?.playVideo?.();
 }
 let beat = 0;
 setInterval(() => {
@@ -2347,6 +2442,10 @@ function clear() {
 }
 function stop() {
   if (playing && $('panel').hidden) mark();
+  if (nativeLocalActive) {
+    try { window.OnlyVideoNative?.controlLocalMedia?.('stop'); window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {}
+    nativeLocalActive = false;
+  }
   clear();
   playing = current = null;
   syncMediaSession('none');
@@ -2396,9 +2495,12 @@ const errors = {
 errors[150] = errors[101];
 
 function syncNativePlayback(state = running ? 'playing' : 'paused') {
+  // Local audio owns a separate Media3 session; do not publish a duplicate WebView session.
+  if (nativeLocalActive) return;
   const native = window.OnlyVideoNative;
   if (!native?.updatePlayback) return;
   const active = !!current && state !== 'none';
+  try { native.setVideoMode?.(active && !current.file); } catch {}
   const t = track();
   const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
   try {
@@ -2486,6 +2588,10 @@ function onError(code) {
   step(1, true);
 }
 async function play(v) {
+  if (nativeLocalActive) {
+    try { window.OnlyVideoNative?.controlLocalMedia?.('stop'); window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {}
+    nativeLocalActive = false; nativeDuration = 0; nativePosition = 0;
+  }
   current = v;
   if (v.file) return playFile(v);
   if (offline()) return panel(...errors.offline, { again: '다시 시도' });
@@ -2500,7 +2606,34 @@ async function play(v) {
   const first = v.id;
   build({ videoId: first, start: v.start || 0 }, me => { if (current.file) me.player.stopVideo(); else if (current.id !== first) play(current); });
 }
-// 내 파일은 유튜브 플레이어 대신 브라우저의 재생기로 튼다
+// Android에서는 로컬 오디오를 Media3 서비스로 넘겨 화면이 꺼져도 재생한다.
+let nativeLocalActive = false, nativeDuration = 0, nativePosition = 0;
+async function startNativeLocalAudio(v, blob) {
+  const native = window.OnlyVideoNative;
+  if (!native?.beginLocalMedia || !native?.writeLocalMediaChunk || !native?.finishLocalMedia) return false;
+  const mime = blob.type || (v.video ? 'video/mp4' : 'audio/mpeg');
+  if (!native.beginLocalMedia(track()?.title || '영상만', track()?.by || '', mime, Math.round((v.start || 0) * 1000))) return false;
+  try {
+    const chunkSize = 48 * 1024;
+    for (let offset = 0; offset < blob.size; offset += chunkSize) {
+      if (current !== v) { native.cancelLocalMedia?.(); return false; }
+      const bytes = new Uint8Array(await blob.slice(offset, offset + chunkSize).arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      if (!native.writeLocalMediaChunk(btoa(binary))) throw new Error('write failed');
+    }
+    if (current !== v || !native.finishLocalMedia()) throw new Error('start failed');
+    nativeLocalActive = true;
+    nativeDuration = Math.max(0, Number(v.len) || 0);
+    nativePosition = Math.max(0, Number(v.start) || 0);
+    native.setBackgroundPlaybackActive?.(true);
+    return true;
+  } catch {
+    try { native.cancelLocalMedia?.(); } catch {}
+    nativeLocalActive = false;
+    return false;
+  }
+}
 async function playFile(v) {
   if (holder?.ready) holder.player.stopVideo();
   const a = media(), t = track(), x = songUrl(v.id);
@@ -2510,6 +2643,22 @@ async function playFile(v) {
   if (!x.url) await x.ready;
   if (current !== v) return;
   if (!x.url) { urls.delete(v.id); return onError('file'); }
+  {
+    const saved = await songs('readonly', store => store.get(v.id)).catch(() => null);
+    if (current !== v) return;
+    if (!saved?.blob) return onError('file');
+    if (await startNativeLocalAudio(v, saved.blob)) {
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
+      const next = upNext[0] || playing.tracks.find(t => t.v === (q => q[(q.indexOf(anchor) + 1) % q.length])(order()));
+      if (next?.file) songUrl(next.v);
+      keepUrls([v.id, next?.v]);
+      return;
+    }
+  }
+  nativeLocalActive = false;
+  nativeDuration = 0; nativePosition = 0;
   a.src = x.url;
   if (v.start) a.currentTime = v.start;
   a.play().catch(() => hold(false));
@@ -3175,6 +3324,11 @@ window.__onlyVideoNativeAction = (action, positionMs = 0) => {
   else if (action === 'next') step(1);
   else if (action === 'previous') step(-1);
   else if (action === 'seek') seekTo(Math.max(0, Number(positionMs) || 0) / 1000);
+  else if (action === 'native-playing') { nativeLocalActive = !!current?.file; nativePosition = Math.max(0, Number(positionMs) || 0) / 1000; onState(1); }
+  else if (action === 'native-paused') { nativeLocalActive = !!current?.file; nativePosition = Math.max(0, Number(positionMs) || 0) / 1000; onState(2); }
+  else if (action === 'native-progress' && current?.file) { nativePosition = Math.max(0, Number(positionMs) || 0) / 1000; paintTime(nativePosition); }
+  else if (action === 'native-ended') { nativeLocalActive = false; nativeDuration = 0; nativePosition = 0; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onState(0); }
+  else if (action === 'native-error') { nativeLocalActive = false; nativeDuration = 0; nativePosition = 0; window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); onError('file'); }
 };
 
 route();
