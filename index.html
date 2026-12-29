@@ -3207,23 +3207,9 @@ async function initCloud() {
 }
 $('local').hidden = onWeb;
 
-// Samsung Internet에서 사용할 수 있는 앱 내부 데스크톱 레이아웃 전환.
-// 실제 브라우저의 데스크톱 사이트 UA 변경이나 백그라운드 재생을 켜는 기능은 아님.
-const desktopButton = $('samsungdesktop');
-const DESKTOP_LAYOUT_KEY = 'only-video.samsung-desktop-layout';
-const applyDesktopLayout = enabled => {
-  document.body.classList.toggle('samsung-desktop', enabled);
-  desktopButton.setAttribute('aria-pressed', String(enabled));
-  desktopButton.textContent = enabled ? '모바일 보기' : '데스크톱 보기';
-};
-let desktopLayout = false;
-try { desktopLayout = localStorage.getItem(DESKTOP_LAYOUT_KEY) === '1'; } catch {}
-applyDesktopLayout(desktopLayout);
-desktopButton.addEventListener('click', () => {
-  desktopLayout = !document.body.classList.contains('samsung-desktop');
-  applyDesktopLayout(desktopLayout);
-  try { localStorage.setItem(DESKTOP_LAYOUT_KEY, desktopLayout ? '1' : '0'); } catch {}
-});
+// 데스크톱 레이아웃 전환 제거 및 이전 설정 정리.
+try { localStorage.removeItem('only-video.samsung-desktop-layout'); } catch {}
+document.body.classList.remove('samsung-desktop');
 
 window.__onlyVideoNativeAction = (action, positionMs = 0) => {
   if (action === 'play') { if (!running) toggle(); }
