@@ -1590,18 +1590,42 @@ async function dropFile(t) {
   if (playing) { playing.tracks = playing.tracks.filter(x => x.v !== t.v); drawQueue(); paintBar(); }
   toast(`지웠어요: ${t.title}`);
 }
-// 앱 안의 내 파일을 기기의 다운로드 폴더로 꺼낸다
+// 앱 안의 파일을 Android 저장 위치 선택창으로 내보낸다.
+let exportPickerResolve = null, exportFinishResolve = null;
+window.__onlyVideoExportPickerResult = ok => { exportPickerResolve?.(!!ok); exportPickerResolve = null; };
+window.__onlyVideoExportFinished = ok => { exportFinishResolve?.(!!ok); exportFinishResolve = null; };
 async function exportSong(t) {
   const r = await songs('readonly', s => s.get(t.v)).catch(() => null);
   if (!r) return toast('파일을 찾지 못했어요.');
-  const a = el('a'), url = URL.createObjectURL(r.blob);
-  a.href = url;
-  a.download = ((t.by ? t.by + ' - ' : '') + t.title).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120) + '.' + (EXT[r.blob.type] || (t.video ? 'mp4' : 'mp3'));
-  document.body.append(a);
-  a.click();
-  a.remove();
+  const ext = EXT[r.blob.type] || (t.video ? 'mp4' : 'mp3');
+  const filename = (((t.by ? t.by + ' - ' : '') + t.title).replace(/[\\\\/:*?"<>|]/g, ' ').slice(0, 120) || 'only-video') + '.' + ext;
+  const native = window.OnlyVideoNative;
+  if (native?.beginExportSave && native?.writeExportChunk && native?.finishExportSave) {
+    const picked = new Promise(resolve => { exportPickerResolve = resolve; });
+    native.beginExportSave(filename, r.blob.type || 'application/octet-stream');
+    if (!await picked) return toast('저장을 취소했거나 파일을 만들지 못했어요.');
+    try {
+      const chunkSize = 48 * 1024;
+      for (let offset = 0; offset < r.blob.size; offset += chunkSize) {
+        const bytes = new Uint8Array(await r.blob.slice(offset, offset + chunkSize).arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        if (!native.writeExportChunk(btoa(binary))) throw new Error('write');
+      }
+      const finished = new Promise(resolve => { exportFinishResolve = resolve; });
+      native.finishExportSave(true);
+      if (!await finished) throw new Error('finish');
+      toast('선택한 위치에 파일을 저장했어요.');
+    } catch {
+      native.finishExportSave(false);
+      toast('파일 저장에 실패했어요. 다시 시도해 주세요.');
+    }
+    return;
+  }
+  const url = URL.createObjectURL(r.blob), a = el('a');
+  a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 6e4);
-  toast('기기의 다운로드 폴더에 저장했어요.');
+  toast('파일 저장을 요청했어요.');
 }
 $('fsort').addEventListener('change', () => drawFiles());
 document.querySelectorAll('#fkind button').forEach(b => b.addEventListener('click', () => { kindOnly = b.value; drawFiles(); }));
