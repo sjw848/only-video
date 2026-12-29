@@ -1399,22 +1399,70 @@ async function runJob(j) {
   awake();
   runJobs();
 }
+let nativeDownloadResolve = null;
+window.__onlyVideoNativeDownloadReady = (ok, mime, size, error) => {
+  const resolve = nativeDownloadResolve;
+  nativeDownloadResolve = null;
+  resolve?.({ ok: !!ok, mime: mime || 'application/octet-stream', size: Number(size) || 0, error: error || '' });
+};
 async function download(j) {
+  const native = window.OnlyVideoNative;
+  if (native?.startDirectDownload && native?.readDirectDownloadChunk && native?.finishDirectDownload) {
+    const result = await new Promise(resolve => {
+      nativeDownloadResolve = resolve;
+      if (!native.startDirectDownload(j.url, j.alt || '')) {
+        nativeDownloadResolve = null;
+        resolve({ ok: false, error: '다른 다운로드가 진행 중입니다. 잠시 뒤 다시 시도해 주세요.' });
+        return;
+      }
+      j.stop.signal.addEventListener('abort', () => native.cancelDirectDownload?.(), { once: true });
+    });
+    if (j.stop.signal.aborted) {
+      native.finishDirectDownload();
+      throw new Error('stop');
+    }
+    if (!result.ok) {
+      native.finishDirectDownload();
+      throw new Say(result.error || '파일을 받지 못했어요.');
+    }
+    const parts = [];
+    try {
+      for (let offset = 0; offset < result.size; offset += 48 * 1024) {
+        if (j.stop.signal.aborted) throw new Error('stop');
+        const encoded = native.readDirectDownloadChunk(offset, 48 * 1024);
+        if (!encoded) throw new Error('다운로드 파일을 읽지 못했어요.');
+        const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        parts.push(bytes);
+        const got = Math.min(result.size, offset + bytes.length);
+        const percent = Math.min(99, Math.floor(got / result.size * 100));
+        paintJob(j, percent, percent + '% · ' + mb(got) + ' / ' + mb(result.size));
+      }
+      paintJob(j, 100, '보관함에 저장하는 중…');
+      const type = (result.mime || '').split(';')[0].trim().toLowerCase();
+      const ext = j.name.split('.').pop().toLowerCase();
+      const real = /^(audio|video)\//.test(type) ? type : Object.keys(EXT).find(k => EXT[k] === ext) || 'video/mp4';
+      return await store(new Blob(parts, { type: real }), j,
+        !/^audio\//.test(real) && !/^(mp3|m4a|aac|wav|flac)$/.test(ext));
+    } finally {
+      native.finishDirectDownload();
+    }
+  }
   const ask = u => fetch(u, { signal: j.stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
   let r = await ask(j.url).catch(e => { if (!j.alt || j.stop.signal.aborted) throw e; });
   if (j.alt && !r?.ok) r = await ask(j.alt);
-  if (!r.ok) throw new Say(`파일을 받지 못했어요. (${r.status})`);
+  if (!r.ok) throw new Say('파일을 받지 못했어요. (' + r.status + ')');
   if (TUBE.test(new URL(r.url || j.url).hostname)) throw new Say('유튜브 영상은 저장할 수 없어요.');
   const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), total = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || j.size || 0, parts = [];
   if (/^text\//.test(type)) throw new Say('영상 파일이 아니에요.');
   let got = 0;
-  for (const rd = r.body.getReader();;) {
+  for (const rd of r.body.getReader();;) {
     const { done, value } = await rd.read();
     if (done) break;
     parts.push(value);
     got += value.length;
-    const p = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
-    paintJob(j, p, total ? `${p}% · ${mb(got)} / ${mb(total)}` : `${mb(got)} 받는 중`);
+    const percent = total ? Math.min(99, Math.floor(got / total * 100)) : 0;
+    paintJob(j, percent, total ? percent + '% · ' + mb(got) + ' / ' + mb(total) : mb(got) + ' 받는 중');
   }
   if (!got || (+r.headers.get('content-length') && got < total)) throw new Error('cut');
   paintJob(j, 100, '저장하는 중…');
