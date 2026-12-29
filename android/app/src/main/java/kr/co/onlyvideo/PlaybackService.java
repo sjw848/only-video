@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.util.Base64;
 import androidx.annotation.Nullable;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
@@ -37,6 +38,8 @@ public class PlaybackService extends MediaSessionService {
     @Override public void onCreate() {
         super.onCreate();
         player = new ExoPlayer.Builder(this).build();
+        // Hold a partial wake lock while local media is actively playing.
+        player.setWakeMode(C.WAKE_MODE_LOCAL);
         session = new MediaSession.Builder(this, player).build();
         player.addListener(new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean isPlaying) {
