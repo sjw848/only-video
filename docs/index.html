@@ -2986,12 +2986,18 @@ addEventListener('pagehide', () => {
 addEventListener('hashchange', route);
 matchMedia('(orientation:portrait) and (max-width:900px)').addEventListener('change', paintBar);
 $('local').hidden = onWeb;
-window.__onlyVideoNativeAction = (action, positionMs = 0) => {
+window.__onlyVideoNativeAction = (action, positionMs = 0, detail = '') => {
   if (action === 'native-playing') { nativeLocalPlayback = true; nativePosition = Math.max(0, Number(positionMs) || 0); hold(true); }
   else if (action === 'native-paused') { nativePosition = Math.max(0, Number(positionMs) || 0); hold(false); }
   else if (action === 'native-progress') { nativePosition = Math.max(0, Number(positionMs) || 0); if (running) paintTime(pos()); }
+  else if (action === 'native-duration') { nativeDuration = Math.max(0, Number(positionMs) || 0); if (running) paintTime(pos()); }
   else if (action === 'native-ended') { nativePosition = Math.max(0, Number(positionMs) || 0); nativeLocalPlayback = false; try { window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {} onState(0); }
-  else if (action === 'native-error') { nativeLocalPlayback = false; try { window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {} onError('file'); }
+  else if (action === 'native-error') {
+    nativeLocalPlayback = false;
+    try { window.OnlyVideoNative?.setBackgroundPlaybackActive?.(false); } catch {}
+    if (detail) toast('기기 재생 오류: ' + String(detail).slice(0, 180));
+    onError('file');
+  }
   else if (action === 'play') { if (!running) toggle(); }
   else if (action === 'pause') pause();
   else if (action === 'next') step(1);
