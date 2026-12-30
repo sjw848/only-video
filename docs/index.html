@@ -2029,7 +2029,7 @@ $('spd').addEventListener('click', () => {
 });
 paintSpeed();
 const pos = () => { try { return nativeLocalPlayback ? nativePosition / 1000 : (current?.file ? media().currentTime : pl()?.getCurrentTime?.()) || 0; } catch { return 0; } };
-const len = () => { try { const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
+const len = () => { try { if (nativeLocalPlayback && nativeDuration > 0) return nativeDuration / 1000; const d = current?.file ? media().duration : pl()?.getDuration?.(); return Number.isFinite(d) ? d : 0; } catch { return 0; } };
 function seekTo(s) {
   s = Math.max(0, Math.min(s, len() || s));
   if (nativeLocalPlayback) window.OnlyVideoNative?.seekLocalMedia?.(Math.round(s * 1000));
@@ -2278,7 +2278,7 @@ function remember(t) {
 // playing: 지금 듣는 목록. one이면 링크 하나, mix면 유튜브 믹스나 재생목록
 // anchor: 목록에서 마지막으로 튼 곡. '다음에 재생'으로 끼워 넣은 곡이 끝나면 여기서 이어 간다
 let holder = null, current = null, playing = null, anchor = '', upNext = [], turn = 0, api = null, mixed = [], fails = 0, failed = [], retry = null, networkWasPlaying = false;
-let nativeLocalPlayback = false, nativePosition = 0;
+let nativeLocalPlayback = false, nativePosition = 0, nativeDuration = 0;
 async function startNativeLocalAudio(v, t, blob) {
   const native = window.OnlyVideoNative;
   if (!native?.beginLocalMedia || !native?.writeLocalMediaChunk || !native?.finishLocalMedia) return false;
@@ -2295,6 +2295,7 @@ async function startNativeLocalAudio(v, t, blob) {
   if (!native.finishLocalMedia()) return false;
   nativeLocalPlayback = true;
   nativePosition = Math.max(0, v.start || 0) * 1000;
+  nativeDuration = 0;
   try { native.setBackgroundPlaybackActive(true); } catch {}
   return true;
 }
