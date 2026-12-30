@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.util.Base64;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
@@ -37,9 +38,16 @@ public class PlaybackService extends MediaSessionService {
 
     @Override public void onCreate() {
         super.onCreate();
-        player = new ExoPlayer.Builder(this).build();
-        // Hold a partial wake lock while local media is actively playing.
+        player = new ExoPlayer.Builder(this)
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(), true)
+                .build();
+        // Keep local-file playback active while the app is backgrounded and
+        // request audio focus so other audio is handled by Android correctly.
         player.setWakeMode(C.WAKE_MODE_LOCAL);
+        player.setHandleAudioBecomingNoisy(true);
         session = new MediaSession.Builder(this, player).build();
         player.addListener(new Player.Listener() {
             @Override public void onIsPlayingChanged(boolean isPlaying) {
