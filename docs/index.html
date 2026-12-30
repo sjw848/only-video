@@ -904,10 +904,18 @@ async function addFiles(list, files, msg) {
     if (same) { list.tracks.push({ ...same }); added++; continue; }
     try {
       const video = f.type.startsWith('video/') || /\.(mp4|m4v|mov|webm)$/i.test(f.name);
+      const ext = (f.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+      const inferredMime = ({
+        mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac',
+        wav: 'audio/wav', ogg: 'audio/ogg', flac: 'audio/flac',
+        mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime',
+        webm: video ? 'video/webm' : 'audio/webm'
+      })[ext];
+      const mime = /^(audio|video)\//i.test(f.type) ? f.type : (inferredMime || (video ? 'video/mp4' : 'audio/mpeg'));
       const tag = await (video ? snap(f) : readTags(f)).catch(() => ({}));
       const v = 'file-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       const name = f.name.replace(/\.[^.]+$/, '').normalize('NFC');
-      await songs('readwrite', s => s.put({ blob: new Blob([f], { type: f.type || (video ? 'video/mp4' : 'audio/mpeg') }), cover: tag.cover || null, at: Date.now() }, v));
+      await songs('readwrite', s => s.put({ blob: new Blob([f], { type: mime }), cover: tag.cover || null, at: Date.now() }, v));
       list.tracks.push({ v, title: tag.title || name, by: tag.artist || '', short: false, file: true, video, cover: !!tag.cover, sig });
       added++;
       save();
