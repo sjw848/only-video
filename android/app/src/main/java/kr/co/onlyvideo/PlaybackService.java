@@ -61,8 +61,11 @@ public class PlaybackService extends MediaSessionService {
                 if (state == Player.STATE_ENDED) BackgroundWebViewHolder.dispatch("native-ended", player.getCurrentPosition());
             }
             @Override public void onPlayerError(PlaybackException error) {
-                // Surface asynchronous decoder and source failures to the existing UI bridge.
-                BackgroundWebViewHolder.dispatch("native-error", player.getCurrentPosition());
+                // Forward the decoder/source reason so unsupported codecs and file-read
+                // failures can be distinguished during real-device testing.
+                String detail = error.errorCodeName + (error.getMessage() == null
+                        ? "" : ": " + error.getMessage());
+                BackgroundWebViewHolder.dispatch("native-error", player.getCurrentPosition(), detail);
                 player.pause();
             }
         });
