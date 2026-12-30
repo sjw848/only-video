@@ -49,13 +49,18 @@ public final class BackgroundWebViewHolder {
     }
 
     public static void dispatch(String action, long positionMs) {
+        dispatch(action, positionMs, "");
+    }
+
+    public static void dispatch(String action, long positionMs, String detail) {
         final WebView target;
         synchronized (BackgroundWebViewHolder.class) {
             target = webView;
         }
         if (target == null) return;
         String js = "window.__onlyVideoNativeAction&&window.__onlyVideoNativeAction("
-                + JSONObject.quote(action) + "," + Math.max(0, positionMs) + ");";
+                + JSONObject.quote(action) + "," + Math.max(0, positionMs) + ","
+                + JSONObject.quote(detail == null ? "" : detail) + ");";
         target.post(() -> target.evaluateJavascript(js, null));
     }
 }
