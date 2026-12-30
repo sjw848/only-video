@@ -63,7 +63,7 @@ public class PlaybackService extends MediaSessionService {
             @Override public void onPlayerError(PlaybackException error) {
                 // Forward the decoder/source reason so unsupported codecs and file-read
                 // failures can be distinguished during real-device testing.
-                String detail = error.errorCodeName + (error.getMessage() == null
+                String detail = "Playback error " + error.errorCode + (error.getMessage() == null
                         ? "" : ": " + error.getMessage());
                 BackgroundWebViewHolder.dispatch("native-error", player.getCurrentPosition(), detail);
                 player.pause();
