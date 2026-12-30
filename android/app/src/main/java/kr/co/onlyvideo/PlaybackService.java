@@ -55,6 +55,9 @@ public class PlaybackService extends MediaSessionService {
                 BackgroundWebViewHolder.dispatch(isPlaying ? "native-playing" : "native-paused", player.getCurrentPosition());
             }
             @Override public void onPlaybackStateChanged(int state) {
+                if (state == Player.STATE_READY && player.getDuration() != C.TIME_UNSET) {
+                    BackgroundWebViewHolder.dispatch("native-duration", Math.max(0, player.getDuration()));
+                }
                 if (state == Player.STATE_ENDED) BackgroundWebViewHolder.dispatch("native-ended", player.getCurrentPosition());
             }
             @Override public void onPlayerError(PlaybackException error) {
