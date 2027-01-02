@@ -2619,7 +2619,10 @@ async function build({ videoId, start = 0, quiet = false }, ready) {
   const box = document.createElement('div'), me = holder = { ready: false, quiet };
   $('screen').append(box);
   const vars = { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, start };
-  if (onWeb) vars.origin = location.origin;
+  if (onWeb) {
+    vars.origin = location.origin;
+    vars.widget_referrer = location.href.split('#')[0];
+  }
   me.player = new YT.Player(box, {
     width: '100%', height: '100%', ...(videoId && { videoId }), playerVars: vars,
     events: {
