@@ -749,7 +749,10 @@ async function fetchChart(id) {
     await new Promise((ok, no) => {
       const timer = setTimeout(no, 12000);
       const vars = { playsinline: 1, rel: 0 };
-      if (onWeb) vars.origin = location.origin;
+      if (onWeb) {
+    vars.origin = location.origin;
+    vars.widget_referrer = location.href.split('#')[0];
+  }
       player = new YT.Player(box, { width: '100%', height: '100%', playerVars: vars, events: { onReady: () => { clearTimeout(timer); ok(); } } });
     });
     player.cuePlaylist({ listType: 'playlist', list: CHART[id].list });
