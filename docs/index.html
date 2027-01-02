@@ -2379,6 +2379,11 @@ function syncNativePlayback(state = running ? 'playing' : 'paused') {
     return;
   }
   if (!native.updatePlayback) return;
+  // YouTube는 공식 임베디드 플레이어에서 화면 안에 표시될 때만 재생한다.
+  if (!current?.file) {
+    try { native.updatePlayback(false, false, '영상만', '', '', 0, 0); } catch {}
+    return;
+  }
   const t = track();
   const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
   try {
