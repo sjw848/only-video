@@ -2432,9 +2432,14 @@ errors[150] = errors[101];
 function syncNativePlayback(state = running ? 'playing' : 'paused') {
   const native = window.OnlyVideoNative;
   if (!native?.updatePlayback) return;
+  // YouTube는 공식 임베디드 플레이어에서만 재생한다. 네이티브 백그라운드 세션은 로컬 파일에만 사용한다.
+  if (!current?.file) {
+    try { native.updatePlayback(false, false, '영상만', '', '', 0, 0); } catch {}
+    return;
+  }
   const active = !!current && state !== 'none';
   const t = track();
-  const artwork = t?.cover || (t?.v && !String(t.v).startsWith('file-') ? 'https://i.ytimg.com/vi/' + encodeURIComponent(t.v) + '/hqdefault.jpg' : '');
+  const artwork = t?.cover || '';
   try {
     native.updatePlayback(active, state === 'playing',
       t?.title || playing?.name || '영상만', t?.by || '', artwork,
@@ -2444,7 +2449,15 @@ function syncNativePlayback(state = running ? 'playing' : 'paused') {
 function syncMediaSession(state = running ? 'playing' : 'paused') {
   syncNativePlayback(state);
   if (!('mediaSession' in navigator)) return;
-  // 현재 재생 항목의 미디어 세션을 등록한다. 실제 백그라운드 재생 여부는 브라우저·플랫폼 정책에 따른다.
+  // YouTube 영상은 임베디드 플레이어의 화면 내 재생만 제공한다.
+  if (current && !current.file) {
+    try {
+      navigator.mediaSession.playbackState = 'none';
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.setPositionState?.();
+    } catch {}
+    return;
+  }
   if (!current || state === 'none') {
     try {
       navigator.mediaSession.playbackState = 'none';
@@ -2606,7 +2619,10 @@ async function build({ videoId, start = 0, quiet = false }, ready) {
   const box = document.createElement('div'), me = holder = { ready: false, quiet };
   $('screen').append(box);
   const vars = { autoplay: 1, playsinline: 1, rel: 0, iv_load_policy: 3, start };
-  if (onWeb) vars.origin = location.origin;
+  if (onWeb) {
+    vars.origin = location.origin;
+    vars.widget_referrer = location.href.split('#')[0];
+  }
   me.player = new YT.Player(box, {
     width: '100%', height: '100%', ...(videoId && { videoId }), playerVars: vars,
     events: {
